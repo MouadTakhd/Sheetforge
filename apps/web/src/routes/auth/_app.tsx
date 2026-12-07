@@ -1,6 +1,8 @@
 import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
-import { Sun, Moon, FileSpreadsheet, Zap, ShieldCheck, Wand2 } from 'lucide-react'
+import { Sun, Moon, ArrowRight } from 'lucide-react'
+import { Button } from '@sheetforge/ui/components/button'
+import { CellRef } from '@sheetforge/ui/components/cell-ref'
 import { useTheme } from '@sheetforge/ui/components/theme-provider'
 import { SignInForm } from '@/components/auth/SignIn'
 import { SignUpForm } from '@/components/auth/SignUp'
@@ -15,15 +17,19 @@ export const Route = createFileRoute('/auth/_app')({
   component: AuthPage,
 })
 
-const FEATURES = [
-  { icon: Zap, label: 'Fast, reliable conversion', iconClass: 'text-amber-500' },
-  { icon: ShieldCheck, label: 'Your files stay private', iconClass: 'text-emerald-500' },
-  { icon: Wand2, label: 'Flexible field mapping', iconClass: 'text-indigo-500' },
+const SAMPLE = [
+  ['order_id', 'city', 'qty'],
+  ['A-1042', 'Casablanca', '1284'],
+  ['A-1043', 'Rabat', '962'],
+  ['A-1044', 'Tangier', '431'],
 ] as const
+
+const sheetTab =
+  'relative -mb-px flex h-9 flex-1 items-center justify-center border-x border-t border-transparent text-sm font-medium text-muted-foreground hover:text-foreground aria-selected:border-border aria-selected:bg-background aria-selected:text-foreground aria-selected:before:absolute aria-selected:before:inset-x-0 aria-selected:before:-top-px aria-selected:before:h-0.5 aria-selected:before:bg-primary'
 
 export function AuthPage() {
   if (typeof document !== 'undefined') {
-    document.title = 'Sign in | Sheetforge'
+    document.title = 'Sign in | SheetForge'
   }
 
   const [mode, setMode] = useState<'signin' | 'signup'>('signin')
@@ -35,127 +41,118 @@ export function AuthPage() {
   }
 
   return (
-    <main className="min-h-screen w-full flex bg-background text-foreground md:overflow-hidden font-sans relative">
-      
-      {/* Left: auth form */}
-      <section className="w-full md:w-[50%] lg:w-[45%] xl:w-[38%] min-h-screen md:h-screen flex flex-col justify-between p-6 sm:p-10 lg:p-14 bg-background border-r border-border/40 shrink-0 relative z-10 overflow-y-auto">
-        
-        {/* Logo + theme toggle */}
-        <div className="flex items-center justify-between w-full mb-8 md:mb-0 select-none">
-          <div className="flex items-center gap-2 md:opacity-0 pointer-events-none transition-opacity">
-            <div className="flex items-center justify-center p-1.5 rounded-lg bg-primary text-primary-foreground">
-              <FileSpreadsheet className="h-4 w-4" />
-            </div>
-            <span className="font-extrabold text-base tracking-tight">Sheetforge</span>
-          </div>
-          
-          <button
+    <div className="flex min-h-svh w-full bg-background text-foreground">
+      {/* Form column */}
+      <main className="flex w-full flex-col px-6 py-6 sm:px-10 md:w-1/2 xl:w-2/5">
+        <div className="flex items-center justify-between">
+          <span className="flex items-center gap-2.5">
+            <span className="grid size-7 grid-cols-2 grid-rows-2 overflow-hidden rounded-md border-2 border-primary" aria-hidden="true">
+              <span className="bg-primary" />
+              <span />
+              <span />
+              <span className="bg-primary/40" />
+            </span>
+            <span className="text-[15px] font-bold tracking-tight">SheetForge</span>
+          </span>
+          <Button
+            variant="ghost"
+            size="icon"
             onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}
-            className="flex items-center justify-center h-8 w-8 rounded-lg border border-border/60 bg-background hover:bg-muted/50 transition-colors"
             aria-label={resolvedTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+            className="text-muted-foreground"
           >
-            {resolvedTheme === 'dark' ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4 text-primary" />}
-          </button>
+            {resolvedTheme === 'dark' ? <Sun className="size-4" aria-hidden="true" /> : <Moon className="size-4" aria-hidden="true" />}
+          </Button>
         </div>
 
-        {/* Form */}
-        <div className="w-full my-auto space-y-6 max-w-[420px] mx-auto py-4 sm:py-6">
+        <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-8 py-10">
           <div className="space-y-2">
-            <h1 className="text-2xl sm:text-3xl font-black tracking-tight leading-none">
-              {mode === 'signin' ? 'Welcome back' : 'Create your account'}
+            <div className="flex items-center gap-2" aria-hidden="true">
+              <CellRef>A1</CellRef>
+              <span className="font-mono text-sm font-semibold text-muted-foreground italic">fx</span>
+            </div>
+            <h1 className="text-3xl font-bold tracking-tight">
+              {mode === 'signin' ? 'Sign in to SheetForge' : 'Create your account'}
             </h1>
-            <p className="text-xs text-muted-foreground leading-relaxed">
+            <p className="text-sm text-muted-foreground">
               {mode === 'signin'
-                ? 'Sign in to convert and manage your documents.'
-                : 'Sign up to start converting your spreadsheets and documents.'}
+                ? 'Pick up your conversions where you left them.'
+                : 'Free for spreadsheets. No card needed.'}
             </p>
           </div>
 
-          {/* Sign in / Sign up switch */}
-          <div className="flex p-1 rounded-xl bg-muted/50 border border-border/30 w-full shadow-xs select-none">
-            <button
-              type="button"
-              onClick={() => setMode('signin')}
-              className={`flex-1 py-2 rounded-lg text-xs font-extrabold transition-all ${mode === 'signin' ? 'bg-background text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground'}`}
-            >
-              Sign In
-            </button>
-            <button
-              type="button"
-              onClick={() => setMode('signup')}
-              className={`flex-1 py-2 rounded-lg text-xs font-extrabold transition-all ${mode === 'signup' ? 'bg-background text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground'}`}
-            >
-              Sign Up
-            </button>
+          <div>
+            {/* Sign in / Sign up as sheet tabs */}
+            <div role="tablist" aria-label="Account" className="flex border-b bg-header px-1 pt-1">
+              <button type="button" role="tab" aria-selected={mode === 'signin'} onClick={() => setMode('signin')} className={sheetTab}>
+                Sign in
+              </button>
+              <button type="button" role="tab" aria-selected={mode === 'signup'} onClick={() => setMode('signup')} className={sheetTab}>
+                Sign up
+              </button>
+            </div>
+            <div role="tabpanel" className="pt-6">
+              {mode === 'signin' ? <SignInForm /> : <SignUpForm onSignUpSuccess={handleSignUpSuccess} />}
+            </div>
           </div>
 
-          <div className="w-full overflow-x-hidden">
-            {mode === 'signin' ? (
-              <SignInForm />
-            ) : (
-              <SignUpForm onSignUpSuccess={handleSignUpSuccess} />
-            )}
-          </div>
-        </div>
-
-        {/* Footer switch link */}
-        <div className="text-center pt-6 md:pt-4 border-t border-border/30 w-full max-w-[420px] mx-auto mt-8 md:mt-0 select-none">
-          <p className="text-xs text-muted-foreground font-medium">
+          <p className="text-sm text-muted-foreground">
             {mode === 'signin' ? "Don't have an account? " : 'Already have an account? '}
             <button
               type="button"
               onClick={() => setMode(mode === 'signin' ? 'signup' : 'signin')}
-              className="text-primary font-bold hover:underline underline-offset-4 ml-0.5 transition-all"
+              className="rounded-sm font-semibold text-primary underline-offset-4 hover:underline"
             >
-              {mode === 'signin' ? 'Sign up here' : 'Log in here'}
+              {mode === 'signin' ? 'Sign up' : 'Sign in'}
             </button>
           </p>
         </div>
-      </section>
+      </main>
 
-      {/* Right: brand panel (desktop only) */}
-      <section className="hidden md:flex flex-1 flex-col justify-between p-12 lg:p-16 bg-muted/10 relative overflow-hidden select-none">
-        
-        <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
-          <div className="absolute -top-40 -left-40 w-[600px] h-[600px] rounded-full bg-gradient-to-br from-primary/10 to-transparent blur-3xl" />
-          <svg className="absolute inset-0 w-full h-full opacity-[0.12] dark:opacity-[0.04]" xmlns="http://www.w3.org/2000/svg">
-            <defs>
-              <pattern id="grid" width="44" height="44" patternUnits="userSpaceOnUse">
-                <path d="M 44 0 L 0 0 0 44" fill="none" stroke="currentColor" strokeWidth="1" />
-              </pattern>
-            </defs>
-            <rect width="100%" height="100%" fill="url(#grid)" />
-          </svg>
-        </div>
-
-        <div className="relative z-10 flex items-center gap-2.5">
-          <div className="flex items-center justify-center w-8 h-8 rounded-lg bg-primary text-primary-foreground shadow-sm">
-            <FileSpreadsheet className="h-4 w-4" />
-          </div>
-          <span className="font-extrabold text-lg tracking-tight">Sheetforge</span>
-        </div>
-
-        <div className="relative z-10 max-w-xl my-auto space-y-4 pr-4">
-          <h2 className="text-3xl lg:text-4xl xl:text-5xl font-black tracking-tight leading-[1.15]">
-            Turn messy spreadsheets into clean, structured data.
-          </h2>
-          <p className="text-muted-foreground text-xs lg:text-sm leading-relaxed max-w-sm">
-            Convert and map Excel and Word files, then keep a clear history of every job.
+      {/* Product panel: a sheet turning into data */}
+      <aside className="hidden flex-1 flex-col justify-center gap-10 border-l bg-header sheet-grid px-12 py-10 md:flex lg:px-16">
+        <div className="max-w-md space-y-3">
+          <p className="font-mono text-xs font-semibold text-primary">=CONVERT(sheet, "json")</p>
+          <h2 className="text-4xl font-bold tracking-tight text-balance">Spreadsheets in. Clean data out.</h2>
+          <p className="text-sm text-muted-foreground">
+            Upload a file, pick the sheet and the output, download the result. Every job stays in your history.
           </p>
         </div>
 
-        <div className="relative z-10 grid grid-cols-1 lg:grid-cols-3 gap-4 border-t border-border/40 pt-8 w-full">
-          {FEATURES.map(({ icon: Icon, label, iconClass }) => (
-            <div key={label} className="flex items-start gap-3 p-3.5 rounded-xl border border-border/40 bg-background/60 backdrop-blur-xs hover:bg-background/90 transition-all shadow-2xs">
-              <div className="p-1.5 rounded-md bg-muted border border-border/40 shrink-0">
-                <Icon className={`h-4 w-4 ${iconClass}`} />
-              </div>
-              <span className="text-[11px] font-bold text-muted-foreground leading-snug mt-0.5">{label}</span>
-            </div>
-          ))}
+        <div className="flex max-w-lg flex-col gap-4 lg:flex-row lg:items-center" aria-hidden="true">
+          <table className="border-collapse overflow-hidden rounded-md border bg-card text-xs">
+            <thead>
+              <tr className="bg-header font-mono text-[11px] text-header-foreground">
+                <th className="w-8 border-r border-b border-grid" />
+                {['A', 'B', 'C'].map((c) => (
+                  <th key={c} className="border-r border-b border-grid px-3 py-1 font-medium last:border-r-0">{c}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {SAMPLE.map((row, r) => (
+                <tr key={r}>
+                  <th className="border-r border-b border-grid bg-header px-2 font-mono text-[11px] font-medium text-header-foreground">{r + 1}</th>
+                  {row.map((v, c) => (
+                    <td
+                      key={c}
+                      className={`border-r border-b border-grid px-3 py-1.5 last:border-r-0 ${r === 0 ? 'font-semibold' : ''} ${c === 2 && r > 0 ? 'text-right font-mono tabular-nums' : ''} ${r === 1 && c === 0 ? 'outline-2 -outline-offset-2 outline-primary' : ''}`}
+                    >
+                      {v}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <ArrowRight className="size-5 shrink-0 rotate-90 self-center text-primary lg:rotate-0" />
+          <pre className="rounded-md border bg-card px-3 py-2 font-mono text-xs leading-relaxed">
+{`[{ "order_id": "A-1042",
+   "city": "Casablanca",
+   "qty": 1284 }, …]`}
+          </pre>
         </div>
-      </section>
-
-    </main>
+      </aside>
+    </div>
   )
 }

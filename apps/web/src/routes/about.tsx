@@ -4,16 +4,10 @@ import { createFileRoute, redirect } from '@tanstack/react-router'
 import { Avatar, AvatarFallback, AvatarImage } from '@sheetforge/ui/components/avatar'
 import { Badge } from '@sheetforge/ui/components/badge'
 import { Button } from '@sheetforge/ui/components/button'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@sheetforge/ui/components/card'
+import { Card, CardContent } from '@sheetforge/ui/components/card'
+import { FormulaBar } from '@sheetforge/ui/components/formula-bar'
 import { Input } from '@sheetforge/ui/components/input'
 import { Label } from '@sheetforge/ui/components/label'
-import { Progress } from '@sheetforge/ui/components/progress'
 import { Separator } from '@sheetforge/ui/components/separator'
 import { Skeleton } from '@sheetforge/ui/components/skeleton'
 import api from '@/lib/api'
@@ -216,40 +210,39 @@ function AccountManagementPage() {
   if (isLoading) {
     return (
       <div className="flex flex-col gap-8" aria-busy="true" aria-label="Loading your account">
-        <div className="space-y-2">
-          <Skeleton className="h-9 w-40" />
-          <Skeleton className="h-4 w-72" />
+        <div className="space-y-2 border-b pb-6">
+          <Skeleton className="h-9 w-40 rounded-md" />
+          <Skeleton className="h-4 w-72 rounded-md" />
         </div>
         <div className="grid w-full grid-cols-1 items-start gap-6 lg:grid-cols-[1fr_320px]">
-          <Skeleton className="order-2 h-80 rounded-2xl lg:order-1" />
-          <Skeleton className="order-1 h-80 rounded-2xl lg:order-2" />
+          <Skeleton className="order-2 h-80 rounded-lg lg:order-1" />
+          <Skeleton className="order-1 h-80 rounded-lg lg:order-2" />
         </div>
       </div>
     )
   }
 
   const signOutButton = (
-    <Button variant="outline" onClick={() => logout()} className="h-10 gap-2 rounded-xl px-4">
+    <Button variant="outline" onClick={() => logout()} className="h-9 gap-2 rounded-md px-3">
       <LogOut className="h-4 w-4" aria-hidden /> Sign out
     </Button>
   )
 
   const pageHeader = (
-    <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-      <div className="space-y-2">
-        <h1 className="text-3xl font-black tracking-tight">Account</h1>
-        <p className="text-sm text-muted-foreground">Manage your name, photo and sign-in.</p>
-      </div>
-      {signOutButton}
-    </div>
+    <FormulaBar
+      cell="E1"
+      title="Account"
+      description="Manage your name, photo and sign-in."
+      actions={signOutButton}
+    />
   )
 
   if (!user) {
     return (
       <div className="flex flex-col gap-8">
         {pageHeader}
-        <Card className="rounded-2xl border bg-card">
-          <CardContent className="flex flex-col items-start gap-4 p-6">
+        <Card className="rounded-lg border bg-card py-0">
+          <CardContent className="flex flex-col items-start gap-4 p-5">
             <div className="flex items-start gap-3">
               <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-destructive" aria-hidden />
               <div className="space-y-1">
@@ -259,7 +252,7 @@ function AccountManagementPage() {
                 </p>
               </div>
             </div>
-            <Button onClick={() => void fetchProfile()} className="h-10 gap-2 rounded-xl px-4">
+            <Button onClick={() => void fetchProfile()} className="h-9 gap-2 rounded-md px-4">
               <RotateCw className="h-4 w-4" aria-hidden /> Try again
             </Button>
           </CardContent>
@@ -275,6 +268,11 @@ function AccountManagementPage() {
   const roleLabel = user.role?.replace('ROLE_', '').toLowerCase() || 'user'
   const storagePercent = Math.round((STORAGE_USED_MB / STORAGE_LIMIT_MB) * 100)
 
+  // One "property | value" row of the form sheet.
+  const rowLabel =
+    'flex items-center border-b border-grid bg-header px-4 py-2.5 text-xs font-semibold text-header-foreground sm:border-r sm:py-3'
+  const rowValue = 'space-y-1.5 border-b border-grid px-4 py-3'
+
   return (
     <div className="flex flex-col gap-8">
       {pageHeader}
@@ -282,67 +280,70 @@ function AccountManagementPage() {
       <AlertMatrix message={message} onClose={() => setMessage(null)} />
 
       <div className="grid w-full grid-cols-1 items-start gap-6 lg:grid-cols-[1fr_320px]">
-        {/* Profile form */}
-        <Card className="order-2 rounded-2xl border bg-card lg:order-1">
-          <CardHeader className="p-6 pb-2">
-            <CardTitle className="text-lg font-bold tracking-tight">Profile</CardTitle>
-            <CardDescription className="text-sm text-muted-foreground">
+        {/* Profile form sheet */}
+        <section
+          aria-labelledby="profile-heading"
+          className="order-2 overflow-hidden rounded-lg border bg-card lg:order-1"
+        >
+          <div className="border-b border-grid px-4 py-3">
+            <h2 id="profile-heading" className="text-base font-bold tracking-tight">
+              Profile
+            </h2>
+            <p className="text-sm text-muted-foreground">
               Your name appears on your exports and shared files.
-            </CardDescription>
-          </CardHeader>
+            </p>
+          </div>
 
           <form onSubmit={handleProfileSubmit} className="m-0 p-0" noValidate>
-            <CardContent className="space-y-5 p-6 pt-4">
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <Label htmlFor="firstName" className="text-sm font-medium">
-                    First name
-                  </Label>
-                  <Input
-                    id="firstName"
-                    name="firstName"
-                    autoComplete="given-name"
-                    value={formValues.firstName}
-                    onChange={handleChange}
-                    disabled={isSaving}
-                    aria-invalid={Boolean(errors.firstName)}
-                    aria-describedby={errors.firstName ? 'firstName-error' : undefined}
-                    className="h-10 rounded-xl text-sm"
-                  />
-                  {errors.firstName && (
-                    <p id="firstName-error" className="text-xs font-medium text-destructive">
-                      {errors.firstName}
-                    </p>
-                  )}
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="lastName" className="text-sm font-medium">
-                    Last name
-                  </Label>
-                  <Input
-                    id="lastName"
-                    name="lastName"
-                    autoComplete="family-name"
-                    value={formValues.lastName}
-                    onChange={handleChange}
-                    disabled={isSaving}
-                    aria-invalid={Boolean(errors.lastName)}
-                    aria-describedby={errors.lastName ? 'lastName-error' : undefined}
-                    className="h-10 rounded-xl text-sm"
-                  />
-                  {errors.lastName && (
-                    <p id="lastName-error" className="text-xs font-medium text-destructive">
-                      {errors.lastName}
-                    </p>
-                  )}
-                </div>
+            <div className="grid grid-cols-1 sm:grid-cols-[160px_1fr]">
+              <Label htmlFor="firstName" className={rowLabel}>
+                First name
+              </Label>
+              <div className={rowValue}>
+                <Input
+                  id="firstName"
+                  name="firstName"
+                  autoComplete="given-name"
+                  value={formValues.firstName}
+                  onChange={handleChange}
+                  disabled={isSaving}
+                  aria-invalid={Boolean(errors.firstName)}
+                  aria-describedby={errors.firstName ? 'firstName-error' : undefined}
+                  className="h-9 rounded-md text-sm"
+                />
+                {errors.firstName && (
+                  <p id="firstName-error" className="text-xs font-medium text-destructive">
+                    {errors.firstName}
+                  </p>
+                )}
               </div>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="account-email" className="text-sm font-medium">
-                  Email
-                </Label>
+              <Label htmlFor="lastName" className={rowLabel}>
+                Last name
+              </Label>
+              <div className={rowValue}>
+                <Input
+                  id="lastName"
+                  name="lastName"
+                  autoComplete="family-name"
+                  value={formValues.lastName}
+                  onChange={handleChange}
+                  disabled={isSaving}
+                  aria-invalid={Boolean(errors.lastName)}
+                  aria-describedby={errors.lastName ? 'lastName-error' : undefined}
+                  className="h-9 rounded-md text-sm"
+                />
+                {errors.lastName && (
+                  <p id="lastName-error" className="text-xs font-medium text-destructive">
+                    {errors.lastName}
+                  </p>
+                )}
+              </div>
+
+              <Label htmlFor="account-email" className={rowLabel}>
+                Email
+              </Label>
+              <div className={rowValue}>
                 <Input
                   id="account-email"
                   name="email"
@@ -350,51 +351,55 @@ function AccountManagementPage() {
                   value={formValues.email}
                   readOnly
                   aria-describedby="account-email-help"
-                  className="h-10 rounded-xl bg-muted text-sm text-muted-foreground"
+                  className="h-9 rounded-md bg-muted text-sm text-muted-foreground"
                 />
                 <p id="account-email-help" className="text-xs text-muted-foreground">
                   Contact support to change your email.
                 </p>
               </div>
+            </div>
 
-              <div className="flex flex-col-reverse gap-2 border-t pt-5 sm:flex-row sm:justify-end">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  onClick={handleReset}
-                  disabled={!hasPendingChanges || isSaving}
-                  className="h-10 rounded-xl px-4"
-                >
-                  Discard changes
-                </Button>
-                <Button
-                  type="submit"
-                  disabled={isSaving || !hasPendingChanges}
-                  className="h-10 gap-2 rounded-xl px-5"
-                >
-                  {isSaving && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
-                  {isSaving ? 'Saving…' : 'Save changes'}
-                </Button>
-              </div>
-            </CardContent>
+            <div className="flex flex-col-reverse gap-2 px-4 py-3 sm:flex-row sm:justify-end">
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={handleReset}
+                disabled={!hasPendingChanges || isSaving}
+                className="h-9 rounded-md px-4"
+              >
+                Discard changes
+              </Button>
+              <Button
+                type="submit"
+                disabled={isSaving || !hasPendingChanges}
+                className="h-9 gap-2 rounded-md px-4"
+              >
+                {isSaving && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
+                {isSaving ? 'Saving…' : 'Save changes'}
+              </Button>
+            </div>
           </form>
-        </Card>
+        </section>
 
         {/* Photo, role, storage, ID */}
-        <Card className="order-1 rounded-2xl border bg-card lg:order-2">
-          <CardContent className="space-y-6 p-6">
+        <Card className="order-1 rounded-lg border bg-card py-0 lg:order-2">
+          <CardContent className="space-y-5 p-5">
             <div className="flex flex-col items-center gap-3 text-center">
               <div className="relative">
-                <Avatar className="size-24">
+                <Avatar className="size-20 rounded-md after:rounded-md">
                   {user.profilePicture && (
-                    <AvatarImage src={user.profilePicture} alt="Your profile photo" />
+                    <AvatarImage
+                      src={user.profilePicture}
+                      alt="Your profile photo"
+                      className="rounded-md"
+                    />
                   )}
-                  <AvatarFallback className="bg-primary/10 text-2xl font-black text-primary">
+                  <AvatarFallback className="rounded-md bg-selection text-2xl font-bold text-primary">
                     {initials}
                   </AvatarFallback>
                 </Avatar>
                 {isAvatarLoading && (
-                  <div className="absolute inset-0 flex items-center justify-center rounded-full bg-background/70">
+                  <div className="absolute inset-0 flex items-center justify-center rounded-md bg-background/70">
                     <Loader2 className="h-5 w-5 animate-spin text-primary" aria-hidden />
                     <span className="sr-only">Updating photo</span>
                   </div>
@@ -403,7 +408,10 @@ function AccountManagementPage() {
 
               <div className="space-y-1.5">
                 <h2 className="text-lg font-bold tracking-tight">{user.fullName || '—'}</h2>
-                <Badge variant="secondary" className="rounded-full text-xs font-medium capitalize">
+                <Badge
+                  variant="outline"
+                  className="rounded-sm border-grid bg-header font-mono text-[11px] font-medium text-header-foreground uppercase"
+                >
                   {roleLabel}
                 </Badge>
               </div>
@@ -421,7 +429,7 @@ function AccountManagementPage() {
                   variant="outline"
                   onClick={() => fileInputRef.current?.click()}
                   disabled={isAvatarLoading}
-                  className="h-10 gap-2 rounded-xl px-4"
+                  className="h-9 gap-2 rounded-md px-3"
                 >
                   <Camera className="h-4 w-4" aria-hidden />
                   {user.profilePicture ? 'Change photo' : 'Upload photo'}
@@ -432,7 +440,7 @@ function AccountManagementPage() {
                     variant="ghost"
                     onClick={handleRemoveAvatar}
                     disabled={isAvatarLoading}
-                    className="h-10 gap-2 rounded-xl px-4 text-muted-foreground hover:text-destructive"
+                    className="h-9 gap-2 rounded-md px-3 text-muted-foreground hover:text-destructive"
                   >
                     <Trash2 className="h-4 w-4" aria-hidden /> Remove
                   </Button>
@@ -446,18 +454,33 @@ function AccountManagementPage() {
             <div className="space-y-2">
               <div className="flex items-center justify-between text-sm">
                 <span className="font-medium">Storage</span>
-                <span className="text-muted-foreground tabular-nums">
-                  {STORAGE_USED_MB} MB of {STORAGE_LIMIT_MB} MB
+                <span className="font-mono text-xs text-muted-foreground tabular-nums">
+                  {STORAGE_USED_MB} / {STORAGE_LIMIT_MB} MB
                 </span>
               </div>
-              <Progress value={storagePercent} aria-label="Storage used" />
+              <div
+                role="progressbar"
+                aria-label="Storage used"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={storagePercent}
+                className="h-1 w-full overflow-hidden rounded-sm sheet-grid"
+              >
+                <div className="h-full bg-primary" style={{ width: `${storagePercent}%` }} />
+              </div>
+              <p className="text-right font-mono text-[11px] text-muted-foreground tabular-nums">
+                {storagePercent}%
+              </p>
             </div>
 
             <Separator />
 
             <div className="flex items-center justify-between gap-3 text-sm">
               <span className="text-muted-foreground">Account ID</span>
-              <span className="truncate font-mono text-xs" title={user.id || undefined}>
+              <span
+                className="truncate font-mono text-xs tabular-nums"
+                title={user.id || undefined}
+              >
                 {user.id || '—'}
               </span>
             </div>

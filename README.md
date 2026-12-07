@@ -1,137 +1,53 @@
-# Sheetforge — Portfolio Project
+# SheetForge
 
-# Overview
+Turn spreadsheets (XLSX, XLS, CSV, ODS) into clean data: JSON, SQL, XML or CSV.
+Frontend, API and design system live in this one repository.
 
-A modern web application focused on:
+```
+sheetforge/
+├── apps/
+│   ├── web/        React 19 + Vite + TanStack Router frontend   (@sheetforge/web)
+│   └── api/        Symfony + API Platform backend (PHP 8.2, Postgres, S3/MinIO, Tesseract OCR)
+├── packages/
+│   └── ui/         Design system: tokens + components             (@sheetforge/ui)
+├── compose.yaml    Runs the API stack (includes apps/api/compose.yaml)
+├── package.json    Workspace scripts
+└── pnpm-workspace.yaml
+```
 
-* Excel conversion
-* Document reading
-* Image OCR
-* Clean data extraction
-* Fast file processing
+The API history from the old `Sheetforge-backend` repository is preserved under
+`apps/api` (merged with `git subtree`).
 
-The platform is designed as a lightweight SaaS-style portfolio project with a modern UI and smooth workflow.
+## Run it locally
 
----
+Requirements: Node 20+, pnpm 10, Docker.
 
-# Main Features
+```bash
+pnpm install          # installs apps/web and packages/ui
+pnpm api:up           # Postgres + API + MinIO via Docker (see apps/api/.env.example)
+pnpm dev              # frontend on http://localhost:5173, /api proxied to the backend
+```
 
-## Sheetforge
+Frontend only, no backend: `VITE_API_BASE_URL=NO pnpm dev` runs a demo mode with sample data.
 
-### Supported Files
+## Environment
 
-* XLSX
-* XLS
-* CSV
+| Where | Variable | Notes |
+| --- | --- | --- |
+| apps/web | `VITE_API_BASE_URL` | Full API URL **including `/api`** in production, `/api` locally (proxied), `NO` for demo mode. Build-time. |
+| apps/web | `VITE_API_PROXY_TARGET` | Dev proxy target (defaults to the Render API). |
+| apps/web | `VITE_WEB3FORMS_ACCESS_KEY` | Pro access request form. |
+| apps/api | see `apps/api/.env.example` | Database, JWT keys, S3, CORS. |
 
-### Features
+## Deploy
 
-* Upload Excel files
-* Preview spreadsheet data
-* Convert files to CSV or JSON
-* Download converted files
-* Drag and drop upload
+**Frontend (Vercel):** Project → Settings → Build & Deployment → Root Directory = `apps/web`.
+Vercel detects the pnpm workspace and installs from the root lockfile. `apps/web/vercel.json` keeps the SPA rewrites.
 
----
+**API (Render):** point the service at this repository with Root Directory = `apps/api`
+(Dockerfile path `apps/api/Dockerfile`). Environment variables are unchanged.
 
-# Document Reader
+## Design system
 
-### Supported Files
-
-* PDF
-* DOCX
-* TXT
-
-### Features
-
-* Extract text from documents
-* Read tables from PDFs
-* Preview parsed content
-* Export extracted data
-
----
-
-# Image Reader (OCR)
-
-### Supported Files
-
-* PNG
-* JPG
-* JPEG
-
-### Features
-
-* OCR text extraction
-* Detect tables from images
-* Convert image tables into Excel
-* Clean extracted text
-
----
-
-# UI Features
-
-### Design
-
-* Excel-inspired green theme
-* Dark mode
-* Responsive layout
-* Glassmorphism cards
-* Modern landing page
-
-### UX
-
-* Drag and drop upload
-* Upload progress state
-* File preview cards
-* Smooth animations
-
----
-
-# Dashboard
-
-### Features
-
-* Recent uploads
-* Conversion history
-* Processing status
-* File statistics
-
----
-
-# Tech Stack
-
-## Frontend
-
-* React
-* TypeScript
-* TanStack Router
-* Tailwind CSS
-* Shadcn UI
-
-## Backend
-
-* Node.js
-* Express
-* PostgreSQL
-
-## Processing Libraries
-
-* ExcelJS
-* SheetJS
-* Tesseract OCR
-* PDF.js
-
----
-
-# Portfolio Goals
-
-This project demonstrates:
-
-* Full stack development
-* File processing workflows
-* OCR integration
-* Modern UI/UX design
-* SaaS application architecture
-* Dashboard and data management experience
-# Sheetforge
-# Sheetforge
+`packages/ui` is the "spreadsheet-native" design system: paper surfaces, ink text, hairline
+grid lines, cell references and one cobalt accent. See [packages/ui/README.md](packages/ui/README.md).

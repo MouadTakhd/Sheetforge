@@ -20,57 +20,45 @@ interface AlertMatrixProps {
 export function AlertMatrix({ message, onClose }: AlertMatrixProps) {
   if (!message) return null
 
-  // 1. Map configurations natively based on runtime variants
+  // Status colours come from the design system tokens (conditional-formatting palette).
   const configs = {
     success: {
-      styles: 'border-emerald-500/20 bg-emerald-500/10 text-emerald-400',
-      icon: <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />,
-      ping: 'bg-emerald-400'
+      styles: 'border-success/30 bg-success/10 text-foreground',
+      icon: <CheckCircle2 className="size-4 text-success shrink-0" aria-hidden="true" />,
     },
     error: {
-          styles: 'border-red-500/20 bg-red-500/10 text-red-500', //   SOLID RICH RED DEFINED
-          icon: <AlertTriangle className="h-4 w-4 text-red-500 shrink-0" />,
-          ping: 'bg-red-500'
-        },
+      styles: 'border-destructive/30 bg-destructive/10 text-foreground',
+      icon: <AlertTriangle className="size-4 text-destructive shrink-0" aria-hidden="true" />,
+    },
     pending: {
-      styles: 'border-amber-500/20 bg-amber-500/10 text-amber-400',
-      icon: <Loader2 className="h-4 w-4 text-amber-400 animate-spin shrink-0" />,
-      ping: 'bg-amber-400'
+      styles: 'border-warning/30 bg-warning/10 text-foreground',
+      icon: <Loader2 className="size-4 text-warning animate-spin shrink-0" aria-hidden="true" />,
     },
     info: {
-      styles: 'border-primary/20 bg-primary/10 text-primary',
-      icon: <Info className="h-4 w-4 text-primary shrink-0" />,
-      ping: 'bg-primary'
-    }
+      styles: 'border-primary/25 bg-accent text-accent-foreground',
+      icon: <Info className="size-4 text-primary shrink-0" aria-hidden="true" />,
+    },
   }
 
   const active = configs[message.type]
 
   return (
-    <div 
-      className={`w-full rounded-2xl border p-4 text-xs font-bold flex items-center justify-between gap-3 shadow-lg backdrop-blur-md animate-in slide-in-from-top-3 duration-300 ${active.styles}`}
+    <div
+      role={message.type === 'error' ? 'alert' : 'status'}
+      className={`flex w-full items-start justify-between gap-3 rounded-lg border p-3 text-sm animate-in slide-in-from-top-2 duration-200 ${active.styles}`}
     >
-      <div className="flex items-center gap-3 min-w-0 flex-1">
-        {/* Dynamic State Ring Indicator */}
-        <div className="relative flex h-2 w-2 shrink-0">
-          <span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${active.ping}`} />
-          <span className={`relative inline-flex rounded-full h-2 w-2 ${active.ping}`} />
-        </div>
-        
-        {/* Render configuration icon block */}
+      <div className="flex min-w-0 flex-1 items-start gap-2.5">
         {active.icon}
-        
-        <p className="truncate leading-none pr-2">{message.text}</p>
+        <p className="leading-5">{message.text}</p>
       </div>
-
-      {/* Optional Interactive Close Trigger */}
       {onClose && (
-        <button 
+        <button
           type="button"
           onClick={onClose}
-          className="p-1 rounded-lg opacity-60 hover:opacity-100 hover:bg-foreground/5 transition-all shrink-0"
+          aria-label="Dismiss"
+          className="shrink-0 rounded-sm p-0.5 text-muted-foreground hover:bg-foreground/5 hover:text-foreground"
         >
-          <X className="h-3.5 w-3.5" />
+          <X className="size-4" aria-hidden="true" />
         </button>
       )}
     </div>

@@ -170,7 +170,7 @@
 }
 
 /* A faint spreadsheet grid, for headers and empty states. */
-@utility bg-grid {
+@utility sheet-grid {
   background-image:
     linear-gradient(to right, var(--grid) 1px, transparent 1px),
     linear-gradient(to bottom, var(--grid) 1px, transparent 1px);

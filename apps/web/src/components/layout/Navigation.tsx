@@ -5,7 +5,6 @@ import { createPortal } from 'react-dom'
 import {
   BookOpen,
   CheckCircle2,
-  FileSpreadsheet,
   Image,
   LayoutDashboard,
   Layers,
@@ -45,12 +44,17 @@ const PRO_FEATURES = [
   { label: 'Images', feature: 'Image to text (OCR)', icon: Image },
 ] as const
 
+// Sheet tabs, like the tab strip at the bottom of a workbook. The active tab
+// joins the page (paper background, no bottom border) and gets a cobalt top edge.
 const navItem =
-  'flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&.active]:bg-primary/10 [&.active]:text-primary'
+  'relative -mb-px flex h-10 items-center gap-2 border-x border-t border-transparent px-4 text-sm font-medium text-muted-foreground transition-colors hover:bg-background/60 hover:text-foreground focus-visible:z-10 [&.active]:border-border [&.active]:bg-background [&.active]:text-foreground [&.active]:before:absolute [&.active]:before:inset-x-0 [&.active]:before:-top-px [&.active]:before:h-0.5 [&.active]:before:bg-primary'
+
+const mobileItem =
+  'flex min-h-11 items-center gap-3 rounded-md px-3 text-base font-medium text-muted-foreground hover:bg-muted hover:text-foreground [&.active]:bg-selection [&.active]:text-foreground'
 
 function ProTag() {
   return (
-    <span className="rounded-md border border-border px-1.5 py-px text-[11px] font-semibold text-muted-foreground">
+    <span className="rounded-sm border px-1 font-mono text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">
       Pro
     </span>
   )
@@ -142,51 +146,26 @@ export function Navigation() {
   const fullName = user?.fullName || [user?.firstName, user?.lastName].filter(Boolean).join(' ')
 
   return (
-    <nav
-      aria-label="Main"
-      className="fixed inset-x-0 top-0 z-50 h-16 w-full border-b border-border/60 bg-background/90 px-4 backdrop-blur-md sm:px-6 lg:px-8"
-    >
-      <div className="mx-auto flex h-full max-w-6xl items-center justify-between gap-4">
-        {/* Logo: goes home */}
-        <Link
-          to="/home"
-          className="flex shrink-0 items-center gap-2.5 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <span className="flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-            <FileSpreadsheet className="size-4" aria-hidden="true" />
+    <nav aria-label="Main" className="fixed inset-x-0 top-0 z-50 w-full border-b bg-header">
+      {/* Toolbar row */}
+      <div className="flex h-12 items-center justify-between gap-4 border-b bg-background px-4 sm:px-6">
+        <Link to="/home" className="flex shrink-0 items-center gap-2.5 rounded-md">
+          <span className="grid size-7 grid-cols-2 grid-rows-2 overflow-hidden rounded-md border-2 border-primary" aria-hidden="true">
+            <span className="bg-primary" />
+            <span />
+            <span />
+            <span className="bg-primary/40" />
           </span>
-          <span className="text-base font-black tracking-tight">SheetForge</span>
+          <span className="text-[15px] font-bold tracking-tight">SheetForge</span>
         </Link>
 
-        {/* Desktop links */}
-        <div className="hidden flex-1 items-center justify-center gap-1 md:flex">
-          {LINKS.map(({ to, label, icon: Icon }) => (
-            <Link key={to} to={to} className={navItem}>
-              <Icon className="size-4 shrink-0" aria-hidden="true" />
-              {label}
-            </Link>
-          ))}
-          {PRO_FEATURES.map(({ label, feature, icon: Icon }) => (
-            <button key={label} type="button" onClick={() => openGate(feature)} className={navItem} aria-haspopup="dialog">
-              <Icon className="size-4 shrink-0" aria-hidden="true" />
-              {label}
-              <ProTag />
-            </button>
-          ))}
-          <Link to="/features" className={navItem}>
-            <Plug className="size-4 shrink-0" aria-hidden="true" />
-            Integrations
-          </Link>
-        </div>
-
-        {/* Account */}
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1">
           <Button
             variant="ghost"
             size="icon"
             onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}
             aria-label={resolvedTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-            className="size-9 rounded-xl text-muted-foreground hover:text-foreground"
+            className="text-muted-foreground hover:text-foreground"
           >
             {resolvedTheme === 'dark' ? <Sun className="size-4" aria-hidden="true" /> : <Moon className="size-4" aria-hidden="true" />}
           </Button>
@@ -194,29 +173,32 @@ export function Navigation() {
           <DropdownMenu>
             <DropdownMenuTrigger
               aria-label="Account menu"
-              className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border bg-primary/10 text-xs font-black text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="ml-1 flex h-8 shrink-0 items-center gap-2 rounded-md border bg-card pr-2.5 pl-1 text-sm font-medium hover:bg-muted"
             >
-              {user?.profilePicture ? (
-                <img src={user.profilePicture} alt="" className="size-full object-cover" loading="lazy" />
-              ) : (
-                initials
-              )}
+              <span className="flex size-6 items-center justify-center overflow-hidden rounded-sm bg-primary font-mono text-[10px] font-bold text-primary-foreground">
+                {user?.profilePicture ? (
+                  <img src={user.profilePicture} alt="" className="size-full object-cover" loading="lazy" />
+                ) : (
+                  initials
+                )}
+              </span>
+              <span className="hidden max-w-32 truncate sm:block">{user?.firstName || 'Account'}</span>
             </DropdownMenuTrigger>
 
-            <DropdownMenuContent align="end" className="mt-2 w-56 rounded-xl p-1.5">
+            <DropdownMenuContent align="end" className="mt-1 w-60 rounded-lg p-1">
               <div className="flex flex-col gap-0.5 px-2.5 py-2">
                 <span className="truncate text-sm font-semibold">{fullName || 'Your account'}</span>
-                <span className="truncate text-xs text-muted-foreground">{user?.email}</span>
+                <span className="truncate font-mono text-xs text-muted-foreground">{user?.email}</span>
               </div>
               <div className="my-1 h-px bg-border" />
-              <DropdownMenuItem onClick={() => navigate({ to: '/about' })} className="gap-2 rounded-lg px-2.5 py-2 text-sm">
+              <DropdownMenuItem onClick={() => navigate({ to: '/about' })} className="gap-2 rounded-md px-2.5 py-2 text-sm">
                 <Settings className="size-4 text-muted-foreground" aria-hidden="true" />
                 Account settings
               </DropdownMenuItem>
               <div className="my-1 h-px bg-border" />
               <DropdownMenuItem
                 onClick={handleLogout}
-                className="gap-2 rounded-lg px-2.5 py-2 text-sm text-destructive focus:bg-destructive/10 focus:text-destructive"
+                className="gap-2 rounded-md px-2.5 py-2 text-sm text-destructive focus:bg-destructive/10 focus:text-destructive"
               >
                 <LogOut className="size-4" aria-hidden="true" />
                 Sign out
@@ -230,30 +212,51 @@ export function Navigation() {
             onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
             aria-label={isMobileMenuOpen ? 'Close menu' : 'Open menu'}
             aria-expanded={isMobileMenuOpen}
-            className="size-9 rounded-xl text-muted-foreground md:hidden"
+            className="text-muted-foreground md:hidden"
           >
             {isMobileMenuOpen ? <X className="size-4" aria-hidden="true" /> : <Menu className="size-4" aria-hidden="true" />}
           </Button>
         </div>
       </div>
 
+      {/* Sheet tabs (desktop) */}
+      <div className="hidden h-10 items-end gap-0.5 px-4 sm:px-6 md:flex">
+        {LINKS.map(({ to, label, icon: Icon }) => (
+          <Link key={to} to={to} className={navItem}>
+            <Icon className="size-4 shrink-0" aria-hidden="true" />
+            {label}
+          </Link>
+        ))}
+        {PRO_FEATURES.map(({ label, feature, icon: Icon }) => (
+          <button key={label} type="button" onClick={() => openGate(feature)} className={navItem} aria-haspopup="dialog">
+            <Icon className="size-4 shrink-0" aria-hidden="true" />
+            {label}
+            <ProTag />
+          </button>
+        ))}
+        <Link to="/features" className={navItem}>
+          <Plug className="size-4 shrink-0" aria-hidden="true" />
+          Integrations
+        </Link>
+      </div>
+
       {/* Mobile menu */}
       {isMobileMenuOpen && (
-        <div className="fixed inset-x-0 top-16 bottom-0 z-[100] flex flex-col gap-1 border-t border-border bg-background p-4 md:hidden">
+        <div className="fixed inset-x-0 top-12 bottom-0 z-[100] flex flex-col gap-1 border-t bg-background p-4 md:hidden">
           {LINKS.map(({ to, label, icon: Icon }) => (
-            <Link key={to} to={to} onClick={() => setIsMobileMenuOpen(false)} className={`${navItem} min-h-11 text-base`}>
+            <Link key={to} to={to} onClick={() => setIsMobileMenuOpen(false)} className={mobileItem}>
               <Icon className="size-5 shrink-0" aria-hidden="true" />
               {label}
             </Link>
           ))}
           {PRO_FEATURES.map(({ label, feature, icon: Icon }) => (
-            <button key={label} type="button" onClick={() => openGate(feature)} className={`${navItem} min-h-11 text-base`}>
+            <button key={label} type="button" onClick={() => openGate(feature)} className={mobileItem}>
               <Icon className="size-5 shrink-0" aria-hidden="true" />
               {label}
               <ProTag />
             </button>
           ))}
-          <Link to="/features" onClick={() => setIsMobileMenuOpen(false)} className={`${navItem} min-h-11 text-base`}>
+          <Link to="/features" onClick={() => setIsMobileMenuOpen(false)} className={mobileItem}>
             <Plug className="size-5 shrink-0" aria-hidden="true" />
             Integrations
           </Link>
@@ -273,11 +276,11 @@ export function Navigation() {
               aria-modal="true"
               aria-labelledby="pro-gate-title"
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-md overflow-hidden rounded-2xl border border-border bg-card text-left shadow-xl animate-in zoom-in-95 duration-100"
+              className="w-full max-w-md overflow-hidden rounded-lg border bg-card text-left shadow-xl animate-in zoom-in-95 duration-100"
             >
               <div className="flex items-start justify-between gap-4 p-5 pb-0">
                 <div className="space-y-1">
-                  <h2 id="pro-gate-title" className="text-lg font-black tracking-tight">
+                  <h2 id="pro-gate-title" className="text-lg font-bold tracking-tight">
                     {status === 'sent' ? 'Request sent' : `${targetFeature} is a Pro feature`}
                   </h2>
                   {status !== 'sent' && (
@@ -286,7 +289,7 @@ export function Navigation() {
                     </p>
                   )}
                 </div>
-                <Button variant="ghost" size="icon" onClick={closeGate} aria-label="Close" className="-mt-1 -mr-2 size-8 rounded-lg">
+                <Button variant="ghost" size="icon" onClick={closeGate} aria-label="Close" className="-mt-1 -mr-2">
                   <X className="size-4" aria-hidden="true" />
                 </Button>
               </div>
@@ -298,7 +301,7 @@ export function Navigation() {
                       <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" aria-hidden="true" />
                       We got it. We'll reply to {email}.
                     </p>
-                    <Button onClick={closeGate} className="w-full rounded-xl">
+                    <Button onClick={closeGate} className="w-full">
                       Done
                     </Button>
                   </div>
@@ -316,7 +319,7 @@ export function Navigation() {
                         placeholder="you@company.com"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
-                        className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm focus:border-primary focus:ring-2 focus:ring-ring/30 focus:outline-none"
+                        className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm focus:border-primary focus:ring-2 focus:ring-ring/25 focus:outline-none"
                       />
                     </div>
 
@@ -331,7 +334,7 @@ export function Navigation() {
                         placeholder="File types, how many per month, where the result goes…"
                         value={message}
                         onChange={(e) => setMessage(e.target.value)}
-                        className="w-full resize-none rounded-lg border border-border bg-background p-3 text-sm leading-relaxed focus:border-primary focus:ring-2 focus:ring-ring/30 focus:outline-none"
+                        className="w-full resize-none rounded-md border border-input bg-background p-3 text-sm leading-relaxed focus:border-primary focus:ring-2 focus:ring-ring/25 focus:outline-none"
                       />
                     </div>
 
@@ -342,10 +345,10 @@ export function Navigation() {
                     )}
 
                     <div className="flex justify-end gap-2 pt-1">
-                      <Button type="button" variant="outline" onClick={closeGate} className="rounded-xl">
+                      <Button type="button" variant="outline" onClick={closeGate}>
                         Cancel
                       </Button>
-                      <Button type="submit" disabled={status === 'sending' || !email || !message} className="rounded-xl">
+                      <Button type="submit" disabled={status === 'sending' || !email || !message}>
                         {status === 'sending' && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}
                         {status === 'sending' ? 'Sending…' : 'Request access'}
                       </Button>

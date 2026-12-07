@@ -134,16 +134,16 @@ export function SignUpForm({ onSignUpSuccess }: SignUpProps) {
         <div className="p-3 bg-muted/40 rounded-lg border border-border/40 text-[11px] space-y-1.5 animate-in slide-in-from-top-2 duration-200">
           <p className="font-bold text-muted-foreground uppercase tracking-wide text-[9px]">Password must include:</p>
           <div className="grid grid-cols-2 gap-2 font-medium">
-            <div className={`flex items-center gap-1.5 ${passwordRules.length ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'}`}>
+            <div className={`flex items-center gap-1.5 ${passwordRules.length ? 'text-success' : 'text-muted-foreground'}`}>
               {passwordRules.length ? <Check className="h-3.5 w-3.5" /> : <X className="h-3.5 w-3.5" />} At least 8 characters
             </div>
-            <div className={`flex items-center gap-1.5 ${passwordRules.hasUpper ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'}`}>
+            <div className={`flex items-center gap-1.5 ${passwordRules.hasUpper ? 'text-success' : 'text-muted-foreground'}`}>
               {passwordRules.hasUpper ? <Check className="h-3.5 w-3.5" /> : <X className="h-3.5 w-3.5" />} 1 Uppercase character
             </div>
-            <div className={`flex items-center gap-1.5 ${passwordRules.hasNumber ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'}`}>
+            <div className={`flex items-center gap-1.5 ${passwordRules.hasNumber ? 'text-success' : 'text-muted-foreground'}`}>
               {passwordRules.hasNumber ? <Check className="h-3.5 w-3.5" /> : <X className="h-3.5 w-3.5" />} 1 Numeric digit
             </div>
-            <div className={`flex items-center gap-1.5 ${passwordRules.hasSpecial ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'}`}>
+            <div className={`flex items-center gap-1.5 ${passwordRules.hasSpecial ? 'text-success' : 'text-muted-foreground'}`}>
               {passwordRules.hasSpecial ? <Check className="h-3.5 w-3.5" /> : <X className="h-3.5 w-3.5" />} 1 Special symbol
             </div>
           </div>

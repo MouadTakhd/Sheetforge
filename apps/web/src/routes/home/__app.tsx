@@ -9,13 +9,16 @@ import {
   AlertCircle,
   ArrowRight,
   BookOpen,
-  ChevronRight,
   FileSpreadsheet,
   Image,
   RefreshCw,
   X,
 } from 'lucide-react'
 import { Button } from '@sheetforge/ui/components/button'
+import { FormulaBar } from '@sheetforge/ui/components/formula-bar'
+import { CellRef } from '@sheetforge/ui/components/cell-ref'
+import { GridTable, type GridColumn } from '@sheetforge/ui/components/grid-table'
+import { StatusDot, type StatusTone } from '@sheetforge/ui/components/status-dot'
 
 export const Route = createFileRoute('/home/__app')({
   beforeLoad: () => {
@@ -84,14 +87,15 @@ const MOCK_HISTORICAL_JOBS: ConversionJob[] = [
 
 const isDone = (s: string) => s === 'completed' || s === 'done'
 
+function statusTone(status: string): StatusTone {
+  if (isDone(status)) return 'success'
+  if (status === 'failed') return 'destructive'
+  return 'warning'
+}
+
 function StatusPill({ status }: { status: string }) {
-  const tone = isDone(status)
-    ? 'bg-success/10 text-success border-success/25'
-    : status === 'failed'
-      ? 'bg-destructive/10 text-destructive border-destructive/25'
-      : 'bg-warning/10 text-warning border-warning/25'
   const label = isDone(status) ? 'Done' : status === 'failed' ? 'Failed' : 'In progress'
-  return <span className={`inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-semibold ${tone}`}>{label}</span>
+  return <StatusDot tone={statusTone(status)}>{label}</StatusDot>
 }
 
 function relativeTime(iso: string) {
@@ -154,169 +158,171 @@ export function DashboardWorkspace() {
   const completed = jobs.filter((j) => isDone(j.status)).length
   const failed = jobs.filter((j) => j.status === 'failed').length
 
+  const columns: GridColumn<ConversionJob>[] = [
+    {
+      key: 'conversion',
+      header: 'Conversion',
+      cell: (job) => (
+        <span className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold uppercase">
+          {job.sourceFormat}
+          <ArrowRight className="size-3 text-muted-foreground" aria-hidden="true" />
+          {job.targetFormat}
+        </span>
+      ),
+    },
+    { key: 'status', header: 'Status', cell: (job) => <StatusPill status={job.status} /> },
+    {
+      key: 'id',
+      header: 'Job ID',
+      cell: (job) => <span className="font-mono text-xs text-muted-foreground">{job.id.slice(0, 15)}</span>,
+      className: 'hidden sm:table-cell',
+    },
+    { key: 'progress', header: 'Progress', numeric: true, cell: (job) => `${job.progressPct}%` },
+    {
+      key: 'when',
+      header: 'Started',
+      numeric: true,
+      cell: (job) => <span className="text-muted-foreground">{relativeTime(job.createdAt)}</span>,
+    },
+  ]
+
+  const kpis = [
+    { cell: 'A2', label: 'Conversions', value: loadState === 'ready' ? totalJobs : '—', tone: 'text-foreground' },
+    { cell: 'B2', label: 'Done', value: loadState === 'ready' ? completed : '—', tone: 'text-success' },
+    { cell: 'C2', label: 'Failed', value: loadState === 'ready' ? failed : '—', tone: failed > 0 ? 'text-destructive' : 'text-foreground' },
+  ]
+
   return (
     <div className="flex flex-col gap-10 text-left">
-      {/* 1. Page header: who/where + the one main action */}
-      <header className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-2">
-          <h1 className="text-3xl font-black tracking-tight sm:text-4xl">
-            {user?.firstName ? `Hi ${user.firstName}` : 'Dashboard'}
-          </h1>
-          <p className="max-w-xl text-base text-muted-foreground">
-            Turn spreadsheets into JSON, SQL, XML or CSV. Your recent conversions are below.
-          </p>
-        </div>
-        <Button
-          nativeButton={false}
-          render={<Link to="/convert" />}
-          className="h-11 rounded-xl px-5 text-sm font-bold hover:bg-primary/90"
-        >
-          <FileSpreadsheet aria-hidden="true" />
-          Convert a spreadsheet
-        </Button>
-      </header>
+      <FormulaBar
+        cell="A1"
+        title={user?.firstName ? `Hi ${user.firstName}` : 'Dashboard'}
+        description="Turn spreadsheets into JSON, SQL, XML or CSV. Your recent conversions are below."
+        actions={
+          <Button nativeButton={false} render={<Link to="/convert" />} size="lg" className="h-10 px-4 font-semibold">
+            <FileSpreadsheet aria-hidden="true" />
+            Convert a spreadsheet
+          </Button>
+        }
+      />
 
-      {/* 2. Recent conversions — the user's own data, on the page, not behind a modal */}
-      <section aria-labelledby="recent-heading" className="flex flex-col gap-4">
-        <div className="flex items-end justify-between gap-4">
-          <div>
-            <h2 id="recent-heading" className="text-lg font-black tracking-tight">
-              Recent conversions
-            </h2>
-            {loadState === 'ready' && totalJobs > 0 && (
-              <p className="text-sm text-muted-foreground">
-                <span className="tabular-nums">{totalJobs}</span> total ·{' '}
-                <span className="tabular-nums text-success">{completed}</span> done
-                {failed > 0 && (
-                  <>
-                    {' '}· <span className="tabular-nums text-destructive">{failed}</span> failed
-                  </>
-                )}
-              </p>
-            )}
+      {/* KPI cells: adjacent cells sharing borders, like a row in a sheet */}
+      <section aria-label="Totals" className="grid grid-cols-3 overflow-hidden rounded-lg border bg-card">
+        {kpis.map((k) => (
+          <div key={k.cell} className="flex flex-col gap-2 border-r border-grid p-4 last:border-r-0 sm:p-5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">{k.label}</span>
+              <CellRef className="hidden sm:inline-flex" aria-hidden="true">{k.cell}</CellRef>
+            </div>
+            <span className={`font-mono text-3xl font-semibold tabular-nums ${k.tone}`}>
+              {loadState === 'loading' ? <span className="inline-block h-8 w-12 animate-pulse rounded-sm bg-muted align-middle" /> : k.value}
+            </span>
           </div>
-          <Button
-            variant="ghost"
-            onClick={() => void fetchJobHistory()}
-            disabled={isRefreshing}
-            className="h-9 rounded-xl px-3 text-muted-foreground"
-          >
+        ))}
+      </section>
+
+      {/* Recent conversions as a sheet */}
+      <section aria-labelledby="recent-heading" className="flex flex-col gap-3">
+        <div className="flex items-end justify-between gap-4">
+          <h2 id="recent-heading" className="text-lg font-bold tracking-tight">
+            Recent conversions
+          </h2>
+          <Button variant="ghost" onClick={() => void fetchJobHistory()} disabled={isRefreshing} className="text-muted-foreground">
             <RefreshCw className={isRefreshing ? 'animate-spin' : undefined} aria-hidden="true" />
             Refresh
           </Button>
         </div>
 
-        <div className="overflow-hidden rounded-2xl border border-border bg-card">
-          {loadState === 'loading' ? (
-            <ul aria-busy="true" aria-label="Loading conversions" className="divide-y divide-border">
-              {Array.from({ length: 3 }).map((_, i) => (
-                <li key={i} className="flex items-center gap-4 p-4">
-                  <div className="size-10 animate-pulse rounded-xl bg-muted" />
-                  <div className="flex-1 space-y-2">
-                    <div className="h-3.5 w-40 animate-pulse rounded bg-muted" />
-                    <div className="h-3 w-24 animate-pulse rounded bg-muted" />
-                  </div>
-                </li>
-              ))}
-            </ul>
-          ) : loadState === 'error' ? (
-            <div className="flex flex-col items-center gap-3 px-6 py-12 text-center">
-              <AlertCircle className="size-6 text-destructive" aria-hidden="true" />
-              <div className="space-y-1">
-                <p className="font-semibold">We couldn't load your conversions</p>
-                <p className="text-sm text-muted-foreground">The server didn't answer. It can take a few seconds to wake up.</p>
+        {loadState === 'loading' ? (
+          <div aria-busy="true" aria-label="Loading conversions" className="overflow-hidden rounded-lg border bg-card">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className="flex h-11 items-center gap-4 border-b border-grid px-4 last:border-b-0">
+                <div className="h-3 w-6 animate-pulse rounded-sm bg-muted" />
+                <div className="h-3 w-28 animate-pulse rounded-sm bg-muted" />
+                <div className="h-3 w-16 animate-pulse rounded-sm bg-muted" />
               </div>
-              <Button variant="outline" onClick={() => void fetchJobHistory()} className="h-9 rounded-xl px-4">
-                Try again
-              </Button>
+            ))}
+          </div>
+        ) : loadState === 'error' ? (
+          <div className="flex flex-col items-center gap-3 rounded-lg border bg-card sheet-grid px-6 py-12 text-center">
+            <AlertCircle className="size-6 text-destructive" aria-hidden="true" />
+            <div className="space-y-1">
+              <p className="font-semibold">We couldn't load your conversions</p>
+              <p className="text-sm text-muted-foreground">The server didn't answer. It can take a few seconds to wake up.</p>
             </div>
-          ) : jobs.length === 0 ? (
-            <div className="flex flex-col items-center gap-3 px-6 py-12 text-center">
-              <FileSpreadsheet className="size-6 text-muted-foreground" aria-hidden="true" />
-              <div className="space-y-1">
-                <p className="font-semibold">No conversions yet</p>
-                <p className="text-sm text-muted-foreground">Your first one takes about a minute.</p>
-              </div>
-              <Link to="/convert" className="text-sm font-semibold text-primary hover:underline">
-                Convert your first file →
-              </Link>
+            <Button variant="outline" onClick={() => void fetchJobHistory()}>
+              Try again
+            </Button>
+          </div>
+        ) : jobs.length === 0 ? (
+          <div className="flex flex-col items-center gap-3 rounded-lg border bg-card sheet-grid px-6 py-12 text-center">
+            <CellRef>A1</CellRef>
+            <div className="space-y-1">
+              <p className="font-semibold">This sheet is empty</p>
+              <p className="text-sm text-muted-foreground">Your first conversion takes about a minute.</p>
             </div>
-          ) : (
-            <ul className="divide-y divide-border">
-              {jobs.slice(0, 6).map((job) => (
-                <li key={job.id}>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedJob(job)}
-                    className="group flex w-full items-center gap-4 p-4 text-left transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none"
-                  >
-                    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-border bg-muted font-mono text-[11px] font-bold uppercase">
-                      {job.sourceFormat}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="flex items-center gap-1.5 text-sm font-semibold">
-                        <span className="uppercase">{job.sourceFormat}</span>
-                        <ArrowRight className="size-3.5 text-muted-foreground" aria-hidden="true" />
-                        <span className="uppercase">{job.targetFormat}</span>
-                      </span>
-                      <span className="block truncate text-xs text-muted-foreground">
-                        {relativeTime(job.createdAt)} · <span className="font-mono">{job.id.slice(0, 15)}</span>
-                      </span>
-                    </span>
-                    <StatusPill status={job.status} />
-                    <ChevronRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+            <Link to="/convert" className="text-sm font-semibold text-primary hover:underline">
+              Convert your first file →
+            </Link>
+          </div>
+        ) : (
+          <GridTable
+            caption="Recent conversions"
+            columns={columns}
+            rows={jobs.slice(0, 8)}
+            rowKey={(job) => job.id}
+            onRowClick={setSelectedJob}
+            rowLabel={(job) => `Open ${job.sourceFormat} to ${job.targetFormat} job details`}
+          />
+        )}
       </section>
 
-      {/* 3. What you can convert */}
-      <section aria-labelledby="tools-heading" className="flex flex-col gap-4">
-        <h2 id="tools-heading" className="text-lg font-black tracking-tight">
+      {/* Tools as adjacent cells */}
+      <section aria-labelledby="tools-heading" className="flex flex-col gap-3">
+        <h2 id="tools-heading" className="text-lg font-bold tracking-tight">
           What you can convert
         </h2>
-        <div className="grid gap-4 md:grid-cols-3">
+        <div className="grid overflow-hidden rounded-lg border bg-card md:grid-cols-3">
           <Link
             to="/convert"
-            className="group flex flex-col gap-3 rounded-2xl border border-border bg-card p-5 transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="group relative flex flex-col gap-3 border-b border-grid p-5 transition-colors hover:bg-selection md:border-r md:border-b-0"
           >
-            <span className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
-              <FileSpreadsheet className="size-5" aria-hidden="true" />
+            <span className="flex items-center justify-between">
+              <FileSpreadsheet className="size-5 text-primary" aria-hidden="true" />
+              <CellRef aria-hidden="true">A4</CellRef>
             </span>
             <span className="space-y-1">
-              <span className="block font-bold">Spreadsheets</span>
+              <span className="block font-semibold">Spreadsheets</span>
               <span className="block text-sm text-muted-foreground">XLSX, XLS, CSV or ODS to JSON, SQL, XML or CSV.</span>
             </span>
-            <span className="mt-auto inline-flex items-center gap-1 pt-2 text-sm font-semibold text-primary">
+            <span className="mt-auto inline-flex items-center gap-1 pt-1 text-sm font-semibold text-primary">
               Open converter <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
             </span>
           </Link>
 
           {[
-            { title: 'Documents', feature: 'Document conversion', body: 'Word and PDF files to clean text or Markdown.', icon: BookOpen },
-            { title: 'Images', feature: 'Image to text (OCR)', body: 'Pull the text out of scans and photos.', icon: Image },
-          ].map(({ title, feature, body, icon: Icon }) => (
+            { cell: 'B4', title: 'Documents', feature: 'Document conversion', body: 'Word and PDF files to clean text or Markdown.', icon: BookOpen },
+            { cell: 'C4', title: 'Images', feature: 'Image to text (OCR)', body: 'Pull the text out of scans and photos.', icon: Image },
+          ].map(({ cell, title, feature, body, icon: Icon }) => (
             <button
               key={title}
               type="button"
               onClick={() => openProGate(feature)}
               aria-haspopup="dialog"
-              className="group flex flex-col gap-3 rounded-2xl border border-border bg-card p-5 text-left transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="group flex flex-col gap-3 border-b border-grid p-5 text-left transition-colors last:border-b-0 hover:bg-selection md:border-r md:border-b-0 md:last:border-r-0"
             >
-              <span className="flex w-full items-start justify-between">
-                <span className="flex size-10 items-center justify-center rounded-xl bg-muted text-muted-foreground">
-                  <Icon className="size-5" aria-hidden="true" />
+              <span className="flex w-full items-center justify-between">
+                <Icon className="size-5 text-muted-foreground" aria-hidden="true" />
+                <span className="flex items-center gap-1.5">
+                  <span className="rounded-sm border px-1 font-mono text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">Pro</span>
+                  <CellRef aria-hidden="true">{cell}</CellRef>
                 </span>
-                <span className="rounded-md border border-border px-1.5 py-px text-[11px] font-semibold text-muted-foreground">Pro</span>
               </span>
               <span className="space-y-1">
-                <span className="block font-bold">{title}</span>
+                <span className="block font-semibold">{title}</span>
                 <span className="block text-sm text-muted-foreground">{body}</span>
               </span>
-              <span className="mt-auto inline-flex items-center gap-1 pt-2 text-sm font-semibold text-foreground">
+              <span className="mt-auto inline-flex items-center gap-1 pt-1 text-sm font-semibold">
                 Request access <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
               </span>
             </button>
@@ -337,18 +343,18 @@ export function DashboardWorkspace() {
               aria-modal="true"
               aria-labelledby="job-title"
               onClick={(e) => e.stopPropagation()}
-              className="flex max-h-[85vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-border bg-card text-left shadow-xl animate-in zoom-in-95 duration-100"
+              className="flex max-h-[85vh] w-full max-w-lg flex-col overflow-hidden rounded-lg border bg-card text-left shadow-xl animate-in zoom-in-95 duration-100"
             >
               <div className="flex items-start justify-between gap-4 border-b border-border p-5">
                 <div className="space-y-1">
-                  <h2 id="job-title" className="flex items-center gap-2 text-lg font-black tracking-tight uppercase">
+                  <h2 id="job-title" className="flex items-center gap-2 font-mono text-lg font-bold tracking-tight uppercase">
                     {selectedJob.sourceFormat}
                     <ArrowRight className="size-4 text-muted-foreground" aria-hidden="true" />
                     {selectedJob.targetFormat}
                   </h2>
                   <p className="font-mono text-xs break-all text-muted-foreground">{selectedJob.id}</p>
                 </div>
-                <Button variant="ghost" size="icon" onClick={() => setSelectedJob(null)} aria-label="Close" className="-mt-1 -mr-2 size-8 rounded-lg">
+                <Button variant="ghost" size="icon" onClick={() => setSelectedJob(null)} aria-label="Close" className="-mt-1 -mr-2">
                   <X className="size-4" aria-hidden="true" />
                 </Button>
               </div>
@@ -372,10 +378,10 @@ export function DashboardWorkspace() {
                 <div className="space-y-2">
                   <h3 className="text-sm font-bold">Settings used</h3>
                   {selectedJob.options && Object.keys(selectedJob.options).length > 0 ? (
-                    <dl className="divide-y divide-border rounded-xl border border-border text-sm">
+                    <dl className="divide-y divide-border rounded-md border text-sm">
                       {Object.entries(selectedJob.options).map(([key, val]) => (
                         <div key={key} className="flex justify-between gap-4 px-3 py-2">
-                          <dt className="text-muted-foreground">{key.replace(/_/g, ' ')}</dt>
+                          <dt className="font-mono text-xs text-muted-foreground">{key}</dt>
                           <dd className="text-right font-medium break-all">{String(val)}</dd>
                         </div>
                       ))}
@@ -387,14 +393,14 @@ export function DashboardWorkspace() {
               </div>
 
               <div className="flex justify-end gap-2 border-t border-border p-4">
-                <Button variant="outline" onClick={() => setSelectedJob(null)} className="h-9 rounded-xl px-4">
+                <Button variant="outline" onClick={() => setSelectedJob(null)}>
                   Close
                 </Button>
                 <Button
                   nativeButton={false}
                   render={<Link to="/convert" />}
                   onClick={() => setSelectedJob(null)}
-                  className="h-9 rounded-xl px-4 font-bold hover:bg-primary/90"
+                  className="font-semibold"
                 >
                   {selectedJob.status === 'failed' ? 'Try again in converter' : 'Open converter'}
                 </Button>
