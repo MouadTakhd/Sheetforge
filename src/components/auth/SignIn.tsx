@@ -53,45 +53,35 @@ export function SignInForm() {
     <div className="space-y-4 animate-in fade-in-50 duration-200 w-full">
       
 
-      <div className="relative flex py-1 items-center">
-        <div className="grow border-t border-border/60"></div>
-        <span className="shrink mx-2 text-[10px] font-bold text-muted-foreground uppercase tracking-widest">or sign in with email</span>
-        <div className="grow border-t border-border/60"></div>
-      </div>
-
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
         {/* Clean Email Row */}
         <div className="space-y-1.5">
-          <Label htmlFor="email" className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
-            Email Address
+          <Label htmlFor="email" className="text-sm font-semibold">
+            Email
           </Label>
           <div className="relative flex items-center">
-            <Mail className="absolute left-3 h-4 w-4 text-muted-foreground/60 pointer-events-none" />
+            <Mail className="absolute left-3 h-4 w-4 text-muted-foreground/60 pointer-events-none" aria-hidden="true" />
             <Input
               id="email"
               name="email"
               type="email"
+              autoComplete="email"
               placeholder="name@company.com"
               value={form.email}
               onChange={handleChange}
               disabled={isLoading}
-              className="pl-9 h-10 bg-background border-border/80 text-xs shadow-sm"
+              className="pl-9 h-10 bg-background border-border/80 text-sm shadow-sm"
             />
           </div>
         </div>
 
         {/* Clean Password Row */}
         <div className="space-y-1.5">
-          <div className="flex items-center justify-between">
-            <Label htmlFor="password" className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
-              Password
-            </Label>
-            <button type="button" className="text-[11px] font-semibold text-primary hover:underline transition-colors">
-              Forgot?
-            </button>
-          </div>
+          <Label htmlFor="password" className="text-sm font-semibold">
+            Password
+          </Label>
           <div className="relative flex items-center">
-            <Lock className="absolute left-3 h-4 w-4 text-muted-foreground/60 pointer-events-none" />
+            <Lock className="absolute left-3 h-4 w-4 text-muted-foreground/60 pointer-events-none" aria-hidden="true" />
             <Input
               id="password"
               name="password"
@@ -100,14 +90,15 @@ export function SignInForm() {
               value={form.password}
               onChange={handleChange}
               disabled={isLoading}
-              className="pl-9 pr-10 h-10 bg-background border-border/80 text-xs shadow-sm"
+              className="pl-9 pr-10 h-10 bg-background border-border/80 text-sm shadow-sm"
             />
             <button
               type="button"
               onClick={() => setShowPassword(!showPassword)}
-              className="absolute right-3 text-muted-foreground hover:text-foreground transition-colors"
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              className="absolute right-2 flex size-7 items-center justify-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              {showPassword ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
             </button>
           </div>
         </div>
@@ -115,14 +106,14 @@ export function SignInForm() {
         {error && (
           <Alert variant="destructive" className="bg-destructive/5 border-destructive/20 py-2 px-3 text-destructive">
             <AlertCircle className="h-4 w-4 shrink-0" />
-            <AlertDescription className="text-[11px] font-bold ml-1 leading-none">{error}</AlertDescription>
+            <AlertDescription className="text-sm ml-1" role="alert">{error}</AlertDescription>
           </Alert>
         )}
 
         <Button
           type="submit"
           disabled={isLoading}
-          className="w-full h-10 gap-2 text-xs font-bold bg-primary hover:bg-primary/95 text-primary-foreground shadow-sm transition-all"
+          className="w-full h-10 gap-2 text-sm font-bold bg-primary hover:bg-primary/90 text-primary-foreground shadow-sm transition-all"
         >
           {isLoading && <Loader2 className="h-4 w-4 animate-spin" />}
           <span>{isLoading ? 'Signing in…' : 'Sign in'}</span>

@@ -3,15 +3,12 @@ import { Navigation } from './Navigation'
 
 export function Layout({ children }: { children: ReactNode }) {
   return (
-    <div className="flex flex-col min-h-screen w-full bg-background overflow-x-hidden antialiased">
-      
+    <div className="flex min-h-screen w-full flex-col overflow-x-hidden bg-background antialiased">
       <Navigation />
-      <main className="flex-1 pt-24 w-full min-w-0 px-4 sm:px-6 lg:px-8 py-6">
-        <div className="mx-auto max-w-6xl h-full w-full rounded-2xl sm:rounded-3xl border border-border/40 bg-card/10 backdrop-blur-sm shadow-xs p-4 sm:p-6 lg:p-8 animate-in fade-in-50 duration-200">
-          {children}
-        </div>
+      {/* Content sits directly on the page: no box-in-a-box frame around every screen. */}
+      <main className="w-full min-w-0 flex-1 px-4 pt-24 pb-12 sm:px-6 lg:px-8">
+        <div className="mx-auto w-full max-w-6xl animate-in fade-in-50 duration-200">{children}</div>
       </main>
-      
     </div>
   )
 }

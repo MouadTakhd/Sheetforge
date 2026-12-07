@@ -1,38 +1,26 @@
-// src/routes/home.__app.tsx
+// src/routes/home/__app.tsx — dashboard
 import { createFileRoute, redirect, Link } from '@tanstack/react-router'
-import { useState, useEffect } from 'react'
-import { createPortal } from 'react-dom' // 👈 Essential for bulletproof modal isolation
+import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useAuth } from '@/stores/auth'
 import api from '@/lib/api'
-
+import { openProGate } from '@/components/layout/Navigation'
 import {
-  Sparkles,
-  Terminal,
-  Layers,
-  Cpu,
-  Database,
-  ArrowUpRight,
-  FileSpreadsheet,
-  FileText,
-  Clock,
   AlertCircle,
-  Activity,
   ArrowRight,
+  BookOpen,
+  ChevronRight,
+  FileSpreadsheet,
+  Image,
   RefreshCw,
   X,
-  SlidersHorizontal,
-  ArrowLeft
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
 
 export const Route = createFileRoute('/home/__app')({
-  // ─── STATIC ROUTE PASS-THROUGH GUARD ───
   beforeLoad: () => {
     const isStaticMode = import.meta.env.VITE_API_BASE_URL === 'NO'
     const token = localStorage.getItem('sheetforge_jwt_token')
-    
     if (!isStaticMode && !token) {
       throw redirect({ to: '/auth' })
     }
@@ -49,7 +37,7 @@ interface ConversionJob {
   targetFormat: string
   progressPct: number
   createdAt: string
-  options?: Record<string, any>
+  options?: Record<string, unknown>
 }
 
 interface ApiResponse {
@@ -57,7 +45,7 @@ interface ApiResponse {
   totalItems: number
 }
 
-// ─── STATIC WORKSPACE MOCK DATA ARRAYS ───
+// Demo data for static mode (VITE_API_BASE_URL=NO)
 const MOCK_HISTORICAL_JOBS: ConversionJob[] = [
   {
     '@id': '/api/conversion_jobs/1',
@@ -68,7 +56,7 @@ const MOCK_HISTORICAL_JOBS: ConversionJob[] = [
     targetFormat: 'json',
     progressPct: 100,
     createdAt: new Date(Date.now() - 1000 * 60 * 12).toISOString(),
-    options: { sheet_name: 'Q2_Financial_Grid', parsed_rows: 842, encoding: 'UTF-8' }
+    options: { sheet_name: 'Q2_Financial_Grid', parsed_rows: 842, encoding: 'UTF-8' },
   },
   {
     '@id': '/api/conversion_jobs/2',
@@ -79,7 +67,7 @@ const MOCK_HISTORICAL_JOBS: ConversionJob[] = [
     targetFormat: 'sql',
     progressPct: 100,
     createdAt: new Date(Date.now() - 1000 * 60 * 140).toISOString(),
-    options: { table_name: 'production_analytics_node', dialect: 'PostgreSQL', delimiter: ',' }
+    options: { table_name: 'analytics_events', dialect: 'PostgreSQL', delimiter: ',' },
   },
   {
     '@id': '/api/conversion_jobs/3',
@@ -90,426 +78,331 @@ const MOCK_HISTORICAL_JOBS: ConversionJob[] = [
     targetFormat: 'xml',
     progressPct: 40,
     createdAt: new Date(Date.now() - 1000 * 60 * 1440).toISOString(),
-    options: { compilation_error: 'Decompression layer chunk checksum boundary mismatch.' }
-  }
+    options: { error: 'The file looks damaged and could not be read.' },
+  },
 ]
 
-export function DashboardWorkspace() {
-  const authenticatedUser = useAuth((state) => state.user)
-  const [jobs, setJobs] = useState<ConversionJob[]>([])
-  const [totalJobs, setTotalJobs] = useState<number>(0)
-  
-  const [isLoading, setIsLoading] = useState<boolean>(true)
-  const [isRefreshing, setIsRefreshing] = useState<boolean>(false)
+const isDone = (s: string) => s === 'completed' || s === 'done'
 
+function StatusPill({ status }: { status: string }) {
+  const tone = isDone(status)
+    ? 'bg-success/10 text-success border-success/25'
+    : status === 'failed'
+      ? 'bg-destructive/10 text-destructive border-destructive/25'
+      : 'bg-warning/10 text-warning border-warning/25'
+  const label = isDone(status) ? 'Done' : status === 'failed' ? 'Failed' : 'In progress'
+  return <span className={`inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-semibold ${tone}`}>{label}</span>
+}
+
+function relativeTime(iso: string) {
+  const mins = Math.round((Date.now() - new Date(iso).getTime()) / 60000)
+  if (mins < 1) return 'just now'
+  if (mins < 60) return `${mins} min ago`
+  const hours = Math.round(mins / 60)
+  if (hours < 24) return `${hours} h ago`
+  return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
+}
+
+export function DashboardWorkspace() {
+  const user = useAuth((state) => state.user)
   const isStaticMode = import.meta.env.VITE_API_BASE_URL === 'NO'
 
-  // Sync Atomic Render Shield Guard (Stops structural layout leakage cascades)
-  if (!isStaticMode && typeof window !== 'undefined' && !localStorage.getItem('sheetforge_jwt_token')) {
-    return null
-  }
-
-  // ─── LOG HISTORY OVERLAY STREAM CONTROL STATES ───
-  const [isHistoryOpen, setIsHistoryOpen] = useState<boolean>(false)
-  const [activeModalView, setActiveModalView] = useState<'feed' | 'detail'>('feed')
+  const [jobs, setJobs] = useState<ConversionJob[]>([])
+  const [totalJobs, setTotalJobs] = useState(0)
+  const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [isRefreshing, setIsRefreshing] = useState(false)
   const [selectedJob, setSelectedJob] = useState<ConversionJob | null>(null)
 
   const fetchJobHistory = async () => {
     setIsRefreshing(true)
-
-    // ─── OPTION A: HYBRID STATIC STREAM SIMULATOR ───
     if (isStaticMode) {
-      await new Promise((resolve) => setTimeout(resolve, 600)) // Elegant layout sync buffer delay
+      await new Promise((resolve) => setTimeout(resolve, 400))
       setJobs(MOCK_HISTORICAL_JOBS)
       setTotalJobs(MOCK_HISTORICAL_JOBS.length)
-      setIsLoading(false)
+      setLoadState('ready')
       setIsRefreshing(false)
       return
     }
-
-    // ─── OPTION B: PRODUCTION SYSTEM GATEWAY LOOKUP ───
-    if (!authenticatedUser?.id) return
+    if (!user?.id) return
     try {
       const response = await api.get<ApiResponse>(
-        `/conversion_jobs?order[createdAt]=desc&user=/api/users/${authenticatedUser.id}`
+        `/conversion_jobs?order[createdAt]=desc&user=/api/users/${user.id}`,
       )
       setJobs(response.data.member || [])
       setTotalJobs(response.data.totalItems || 0)
+      setLoadState('ready')
     } catch (error) {
-      console.error("Failed to sync matrix history log stream:", error)
+      console.error('Failed to load conversion history:', error)
+      setLoadState('error')
     } finally {
-      setIsLoading(false)
       setIsRefreshing(false)
     }
   }
 
   useEffect(() => {
     void fetchJobHistory()
-  }, [authenticatedUser?.id])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id])
 
-  const handleOpenHistoryFeed = () => {
-    setActiveModalView('feed')
-    setIsHistoryOpen(true)
-  }
+  useEffect(() => {
+    if (!selectedJob) return
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setSelectedJob(null)
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [selectedJob])
 
-  const handleDrillDownToJob = (job: ConversionJob) => {
-    setSelectedJob(job)
-    setActiveModalView('detail')
-  }
-
-  const handleBackToFeed = () => {
-    setSelectedJob(null)
-    setActiveModalView('feed')
-  }
-
-  const handleCloseMasterModal = () => {
-    setIsHistoryOpen(false)
-    setSelectedJob(null)
-    setActiveModalView('feed')
-  }
+  const completed = jobs.filter((j) => isDone(j.status)).length
+  const failed = jobs.filter((j) => j.status === 'failed').length
 
   return (
-    <div className="min-h-[calc(100vh-64px)] w-full bg-background text-foreground flex flex-col justify-center overflow-x-hidden p-6 sm:p-12 relative select-none text-left">
-      
-      {/* GLOWING AMBIENT CORE BACKGROUND GRAPHICS */}
-      <div className="fixed inset-0 -z-10 overflow-hidden pointer-events-none opacity-30">
-        <div className="absolute right-[5%] top-[-5%] h-[650px] w-[650px] rounded-full bg-emerald-500/10 blur-[140px] dark:bg-emerald-500/5" />
-        <div className="absolute left-[-5%] top-[25%] h-[600px] w-[600px] rounded-full bg-blue-500/10 blur-[130px] dark:bg-blue-500/5" />
-      </div>
-
-      <div className="mx-auto w-full max-w-5xl flex flex-col gap-12 py-6">
-        
-        {/* ─── 1. HIGH-SCALE HERO TITLE HEADER ─── */}
-        <header className="space-y-5 max-w-4xl animate-fade-in">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-emerald-500/20 bg-emerald-500/5 backdrop-blur-md">
-            <Sparkles className="h-3 w-3 text-emerald-500" />
-            <span className="text-[10px] font-mono font-black tracking-widest uppercase text-emerald-500">
-              Core Architecture Operational Node
-            </span>
-          </div>
-          
-          <h1 className="text-5xl sm:text-6xl font-black tracking-tight text-foreground leading-none">
-            Transpile Data Grids <br />
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-500 via-emerald-400 to-blue-500">
-              & Document Vectors.
-            </span>
+    <div className="flex flex-col gap-10 text-left">
+      {/* 1. Page header: who/where + the one main action */}
+      <header className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+        <div className="space-y-2">
+          <h1 className="text-3xl font-black tracking-tight sm:text-4xl">
+            {user?.firstName ? `Hi ${user.firstName}` : 'Dashboard'}
           </h1>
-          
-          <p className="text-sm sm:text-base font-medium text-muted-foreground leading-relaxed max-w-3xl">
-            Welcome back, <span className="text-foreground font-bold">{authenticatedUser?.firstName || 'Operator'}</span>. 
-            Deploy custom schema properties directly into isolated storage pools, run target conversions on legacy 
-            spreadsheets, or analyze your execution pipeline footprint dynamically.
+          <p className="max-w-xl text-base text-muted-foreground">
+            Turn spreadsheets into JSON, SQL, XML or CSV. Your recent conversions are below.
           </p>
+        </div>
+        <Button
+          nativeButton={false}
+          render={<Link to="/convert" />}
+          className="h-11 rounded-xl px-5 text-sm font-bold hover:bg-primary/90"
+        >
+          <FileSpreadsheet aria-hidden="true" />
+          Convert a spreadsheet
+        </Button>
+      </header>
 
-          <div className="pt-2 flex flex-wrap items-center gap-3">
-            <Button
-              onClick={handleOpenHistoryFeed}
-              className="rounded-xl h-10 px-5 text-xs font-mono font-black uppercase tracking-wider bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 hover:opacity-90 border border-border/60 shadow-md flex items-center gap-2 cursor-pointer"
-            >
-              <Terminal className="h-4 w-4 text-emerald-500" />
-              <span>View Execution Logs</span>
-              <Badge className="h-4 min-w-4 bg-emerald-500 text-white font-mono text-[9px] px-1 font-bold flex items-center justify-center rounded-md border-none ml-1">
-                {totalJobs}
-              </Badge>
-            </Button>
-          </div>
-        </header>
-
-        {/* ─── 2. RE-ENGINEERED COMPILER FUNCTION CARDS GRID ─── */}
-        <section className="grid grid-cols-1 md:grid-cols-3 gap-5">
-          
-          {/* CARD 1: SPREADSHEETS */}
-          <Card className="rounded-2xl border border-border/40 bg-card/40 dark:border-white/5 backdrop-blur-md p-6 flex flex-col justify-between group hover:border-emerald-500/40 hover:bg-card/70 shadow-xs transition-all duration-300 relative overflow-hidden">
-            <div className="absolute top-0 right-0 p-8 opacity-5 -mr-4 -mt-4 text-emerald-500 group-hover:scale-110 transition-transform duration-300">
-              <FileSpreadsheet className="h-24 w-24" />
-            </div>
-            <div className="space-y-4">
-              <div className="h-10 w-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-500 flex items-center justify-center">
-                <Layers className="h-4 w-4" />
-              </div>
-              <div>
-                <h3 className="text-base font-black tracking-tight text-foreground group-hover:text-emerald-500 transition-colors">
-                  Spreadsheet Ingestion
-                </h3>
-                <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
-                  Stream XLSX, CSV, or ODS objects into lightning-fast structured JSON arrays or custom analytical matrices.
-                </p>
-              </div>
-            </div>
-            <Link to="/convert" className="inline-flex items-center gap-1.5 text-xs font-mono text-emerald-500 hover:text-emerald-400 font-bold pt-6 mt-2 w-fit">
-              Launch Matrix Pipeline <ArrowRight className="h-3 w-3" />
-            </Link>
-          </Card>
-
-          {/* CARD 2: DOCUMENT OCR */}
-          <Card className="rounded-2xl border border-border/40 bg-card/40 dark:border-white/5 backdrop-blur-md p-6 flex flex-col justify-between group hover:border-blue-500/40 hover:bg-card/70 shadow-xs transition-all duration-300 relative overflow-hidden">
-            <div className="absolute top-0 right-0 p-8 opacity-5 -mr-4 -mt-4 text-blue-500 group-hover:scale-110 transition-transform duration-300">
-              <FileText className="h-24 w-24" />
-            </div>
-            <div className="space-y-4">
-              <div className="h-10 w-10 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-500 flex items-center justify-center">
-                <Cpu className="h-4 w-4" />
-              </div>
-              <div>
-                <h3 className="text-base font-black tracking-tight text-foreground group-hover:text-blue-400 transition-colors">
-                  Neural OCR Transpiler
-                </h3>
-                <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
-                  Decompose unreadable PDFs and image vectors straight into markdown structures or raw clean typography strings.
-                </p>
-              </div>
-            </div>
-            <span className="inline-flex items-center gap-1.5 text-xs font-mono text-blue-500/60 font-bold pt-6 mt-2 w-fit select-none">
-              Execute Ingestion Engine <ArrowRight className="h-3 w-3" />
-            </span>
-          </Card>
-
-          {/* CARD 3: STORAGE LIFECYCLE */}
-          <Card className="rounded-2xl border border-border/40 bg-card/40 dark:border-white/5 backdrop-blur-md p-6 flex flex-col justify-between group hover:border-purple-500/40 hover:bg-card/70 shadow-xs transition-all duration-300 relative overflow-hidden">
-            <div className="absolute top-0 right-0 p-8 opacity-5 -mr-4 -mt-4 text-purple-500 group-hover:scale-110 transition-transform duration-300">
-              <Database className="h-24 w-24" />
-            </div>
-            <div className="space-y-4">
-              <div className="h-10 w-10 rounded-xl bg-purple-500/10 border border-purple-500/20 text-purple-500 flex items-center justify-center">
-                <Database className="h-4 w-4" />
-              </div>
-              <div>
-                <h3 className="text-base font-black tracking-tight text-foreground group-hover:text-purple-400 transition-colors">
-                  S3 Node Storage
-                </h3>
-                <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
-                  Every asset is assigned a unique relation hash pointer and backed up safely using automated lifecycle rules.
-                </p>
-              </div>
-            </div>
-            <span className="inline-flex items-center gap-1.5 text-xs font-mono text-purple-500/60 font-bold pt-6 mt-2 w-fit select-none">
-              Inspect Cloud Nodes <ArrowRight className="h-3 w-3" />
-            </span>
-          </Card>
-
-        </section>
-      </div>
-
-      {/* ─── 3. PORTAL COMPILER MASTER TERMINAL OVERLAY MODAL ─── */}
-      {isHistoryOpen && typeof document !== 'undefined' && createPortal(
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 z-[999999] animate-fade-in select-text">
-          <Card className="w-full max-w-2xl rounded-2xl border border-border/80 bg-card shadow-2xl overflow-hidden flex flex-col animate-scale-in max-h-[80vh] text-left">
-            
-            {/* TERMINAL HEADER TOP PROFILE CONTROLLER */}
-            <div className="border-b border-border/40 p-4 flex items-center justify-between bg-muted/30 select-none shrink-0">
-              <div className="flex items-center gap-2">
-                {activeModalView === 'detail' ? (
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={handleBackToFeed}
-                    className="h-7 w-7 rounded-lg text-muted-foreground hover:text-foreground mr-1 cursor-pointer"
-                  >
-                    <ArrowLeft className="h-4 w-4" />
-                  </Button>
-                ) : (
-                  <Activity className="h-4 w-4 text-emerald-500 animate-pulse" />
+      {/* 2. Recent conversions — the user's own data, on the page, not behind a modal */}
+      <section aria-labelledby="recent-heading" className="flex flex-col gap-4">
+        <div className="flex items-end justify-between gap-4">
+          <div>
+            <h2 id="recent-heading" className="text-lg font-black tracking-tight">
+              Recent conversions
+            </h2>
+            {loadState === 'ready' && totalJobs > 0 && (
+              <p className="text-sm text-muted-foreground">
+                <span className="tabular-nums">{totalJobs}</span> total ·{' '}
+                <span className="tabular-nums text-success">{completed}</span> done
+                {failed > 0 && (
+                  <>
+                    {' '}· <span className="tabular-nums text-destructive">{failed}</span> failed
+                  </>
                 )}
-                
-                <span className="text-xs font-mono font-black uppercase tracking-wider text-foreground flex items-center gap-2">
-                  {activeModalView === 'feed' ? (
-                    <>
-                      System Log Stream Matrix 
-                      <span className="text-[10px] font-normal px-2 py-0.5 bg-background border border-border rounded-md text-muted-foreground">
-                        {totalJobs} jobs logged
-                      </span>
-                    </>
-                  ) : (
-                    "Artifact Configuration Field Map"
-                  )}
-                </span>
-              </div>
+              </p>
+            )}
+          </div>
+          <Button
+            variant="ghost"
+            onClick={() => void fetchJobHistory()}
+            disabled={isRefreshing}
+            className="h-9 rounded-xl px-3 text-muted-foreground"
+          >
+            <RefreshCw className={isRefreshing ? 'animate-spin' : undefined} aria-hidden="true" />
+            Refresh
+          </Button>
+        </div>
 
-              <Button 
-                variant="ghost" 
-                size="icon" 
-                onClick={handleCloseMasterModal}
-                className="h-7 w-7 rounded-lg text-muted-foreground hover:text-foreground cursor-pointer"
-              >
-                <X className="h-4 w-4" />
+        <div className="overflow-hidden rounded-2xl border border-border bg-card">
+          {loadState === 'loading' ? (
+            <ul aria-busy="true" aria-label="Loading conversions" className="divide-y divide-border">
+              {Array.from({ length: 3 }).map((_, i) => (
+                <li key={i} className="flex items-center gap-4 p-4">
+                  <div className="size-10 animate-pulse rounded-xl bg-muted" />
+                  <div className="flex-1 space-y-2">
+                    <div className="h-3.5 w-40 animate-pulse rounded bg-muted" />
+                    <div className="h-3 w-24 animate-pulse rounded bg-muted" />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : loadState === 'error' ? (
+            <div className="flex flex-col items-center gap-3 px-6 py-12 text-center">
+              <AlertCircle className="size-6 text-destructive" aria-hidden="true" />
+              <div className="space-y-1">
+                <p className="font-semibold">We couldn't load your conversions</p>
+                <p className="text-sm text-muted-foreground">The server didn't answer. It can take a few seconds to wake up.</p>
+              </div>
+              <Button variant="outline" onClick={() => void fetchJobHistory()} className="h-9 rounded-xl px-4">
+                Try again
               </Button>
             </div>
-
-            {/* VIEW TARGET A: TERMINAL LIST ENGINE COMPILER FEED */}
-            {activeModalView === 'feed' && (
-              <div className="flex flex-col flex-1 min-h-0 overflow-hidden bg-background/40">
-                <div className="px-4 py-2 bg-muted/10 border-b border-border/40 flex items-center justify-between text-[10px] font-mono text-muted-foreground select-none">
-                  <span>DEPLOYED LOG PIPELINES</span>
-                  <Button
-                    variant="ghost"
-                    onClick={() => void fetchJobHistory()}
-                    disabled={isRefreshing}
-                    className="h-5 text-[9px] font-mono font-black px-2 flex items-center gap-1 text-emerald-500 cursor-pointer"
+          ) : jobs.length === 0 ? (
+            <div className="flex flex-col items-center gap-3 px-6 py-12 text-center">
+              <FileSpreadsheet className="size-6 text-muted-foreground" aria-hidden="true" />
+              <div className="space-y-1">
+                <p className="font-semibold">No conversions yet</p>
+                <p className="text-sm text-muted-foreground">Your first one takes about a minute.</p>
+              </div>
+              <Link to="/convert" className="text-sm font-semibold text-primary hover:underline">
+                Convert your first file →
+              </Link>
+            </div>
+          ) : (
+            <ul className="divide-y divide-border">
+              {jobs.slice(0, 6).map((job) => (
+                <li key={job.id}>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedJob(job)}
+                    className="group flex w-full items-center gap-4 p-4 text-left transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none"
                   >
-                    <RefreshCw className={`h-2.5 w-2.5 ${isRefreshing ? 'animate-spin' : ''}`} />
-                    RE-SYNC FEED
-                  </Button>
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-border bg-muted font-mono text-[11px] font-bold uppercase">
+                      {job.sourceFormat}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-1.5 text-sm font-semibold">
+                        <span className="uppercase">{job.sourceFormat}</span>
+                        <ArrowRight className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                        <span className="uppercase">{job.targetFormat}</span>
+                      </span>
+                      <span className="block truncate text-xs text-muted-foreground">
+                        {relativeTime(job.createdAt)} · <span className="font-mono">{job.id.slice(0, 15)}</span>
+                      </span>
+                    </span>
+                    <StatusPill status={job.status} />
+                    <ChevronRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </section>
+
+      {/* 3. What you can convert */}
+      <section aria-labelledby="tools-heading" className="flex flex-col gap-4">
+        <h2 id="tools-heading" className="text-lg font-black tracking-tight">
+          What you can convert
+        </h2>
+        <div className="grid gap-4 md:grid-cols-3">
+          <Link
+            to="/convert"
+            className="group flex flex-col gap-3 rounded-2xl border border-border bg-card p-5 transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <span className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
+              <FileSpreadsheet className="size-5" aria-hidden="true" />
+            </span>
+            <span className="space-y-1">
+              <span className="block font-bold">Spreadsheets</span>
+              <span className="block text-sm text-muted-foreground">XLSX, XLS, CSV or ODS to JSON, SQL, XML or CSV.</span>
+            </span>
+            <span className="mt-auto inline-flex items-center gap-1 pt-2 text-sm font-semibold text-primary">
+              Open converter <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+            </span>
+          </Link>
+
+          {[
+            { title: 'Documents', feature: 'Document conversion', body: 'Word and PDF files to clean text or Markdown.', icon: BookOpen },
+            { title: 'Images', feature: 'Image to text (OCR)', body: 'Pull the text out of scans and photos.', icon: Image },
+          ].map(({ title, feature, body, icon: Icon }) => (
+            <button
+              key={title}
+              type="button"
+              onClick={() => openProGate(feature)}
+              aria-haspopup="dialog"
+              className="group flex flex-col gap-3 rounded-2xl border border-border bg-card p-5 text-left transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <span className="flex w-full items-start justify-between">
+                <span className="flex size-10 items-center justify-center rounded-xl bg-muted text-muted-foreground">
+                  <Icon className="size-5" aria-hidden="true" />
+                </span>
+                <span className="rounded-md border border-border px-1.5 py-px text-[11px] font-semibold text-muted-foreground">Pro</span>
+              </span>
+              <span className="space-y-1">
+                <span className="block font-bold">{title}</span>
+                <span className="block text-sm text-muted-foreground">{body}</span>
+              </span>
+              <span className="mt-auto inline-flex items-center gap-1 pt-2 text-sm font-semibold text-foreground">
+                Request access <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+              </span>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {/* Job details */}
+      {selectedJob &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[999999] flex items-center justify-center bg-black/50 p-4 animate-in fade-in duration-100"
+            onClick={() => setSelectedJob(null)}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="job-title"
+              onClick={(e) => e.stopPropagation()}
+              className="flex max-h-[85vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-border bg-card text-left shadow-xl animate-in zoom-in-95 duration-100"
+            >
+              <div className="flex items-start justify-between gap-4 border-b border-border p-5">
+                <div className="space-y-1">
+                  <h2 id="job-title" className="flex items-center gap-2 text-lg font-black tracking-tight uppercase">
+                    {selectedJob.sourceFormat}
+                    <ArrowRight className="size-4 text-muted-foreground" aria-hidden="true" />
+                    {selectedJob.targetFormat}
+                  </h2>
+                  <p className="font-mono text-xs break-all text-muted-foreground">{selectedJob.id}</p>
                 </div>
+                <Button variant="ghost" size="icon" onClick={() => setSelectedJob(null)} aria-label="Close" className="-mt-1 -mr-2 size-8 rounded-lg">
+                  <X className="size-4" aria-hidden="true" />
+                </Button>
+              </div>
 
-                <div className="flex-1 overflow-y-auto divide-y divide-border/30 scrollbar-none">
-                  {isRefreshing && jobs.length === 0 ? (
-                    <div className="flex flex-col items-center justify-center font-mono text-[10px] text-muted-foreground gap-2 py-24 select-none">
-                      <RefreshCw className="h-4 w-4 text-emerald-500 animate-spin" />
-                      COMPILING DATA LAYER METADATA BUFFER...
-                    </div>
-                  ) : jobs.length === 0 ? (
-                    <div className="flex flex-col items-center justify-center font-mono text-[10px] text-muted-foreground gap-2 py-24 select-none">
-                      <AlertCircle className="h-5 w-5 text-muted-foreground/50" />
-                      <span>Zero operational logs populated.</span>
-                    </div>
-                  ) : (
-                    jobs.map((job) => {
-                      const dateFormatted = new Date(job.createdAt).toLocaleString(undefined, {
-                        month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false
-                      })
+              <div className="flex-1 space-y-5 overflow-y-auto p-5">
+                <dl className="grid grid-cols-2 gap-4 text-sm">
+                  <div>
+                    <dt className="text-muted-foreground">Status</dt>
+                    <dd className="mt-1"><StatusPill status={selectedJob.status} /></dd>
+                  </div>
+                  <div>
+                    <dt className="text-muted-foreground">Progress</dt>
+                    <dd className="mt-1 font-semibold tabular-nums">{selectedJob.progressPct}%</dd>
+                  </div>
+                  <div className="col-span-2">
+                    <dt className="text-muted-foreground">Started</dt>
+                    <dd className="mt-1 font-semibold">{new Date(selectedJob.createdAt).toLocaleString()}</dd>
+                  </div>
+                </dl>
 
-                      return (
-                        <div 
-                          key={job.id} 
-                          onClick={() => handleDrillDownToJob(job)}
-                          className="group flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 cursor-pointer hover:bg-muted/40 transition-colors duration-150"
-                        >
-                          <div className="flex items-center gap-4">
-                            <div className={`h-8 w-8 rounded-lg border text-[9px] font-black font-mono uppercase flex items-center justify-center shrink-0 select-none ${
-                              ['xlsx', 'csv', 'ods'].includes(job.sourceFormat)
-                                ? 'bg-emerald-500/5 border-emerald-500/20 text-emerald-500'
-                                : 'bg-blue-500/5 border-blue-500/20 text-blue-500'
-                            }`}>
-                              {job.sourceFormat}
-                            </div>
-
-                            <div className="space-y-0.5">
-                              <div className="flex items-center gap-2 flex-wrap">
-                                <span className="text-xs font-bold text-foreground font-mono">{job.conversionType}</span>
-                                <span className="text-[10px] font-mono text-muted-foreground bg-muted border border-border/50 px-1.5 py-0.25 rounded select-none">{job.id.substring(0, 8)}</span>
-                              </div>
-                              <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground font-mono select-none">
-                                <Clock className="h-3 w-3 text-muted-foreground/50" />
-                                <span>{dateFormatted}</span>
-                              </div>
-                            </div>
-                          </div>
-
-                          <div className="flex items-center justify-between sm:justify-end gap-4 shrink-0 select-none">
-                            <div className={`text-[9px] font-mono font-black border px-2 py-0.5 rounded-md ${
-                              job.status === 'completed' || job.status === 'done' ? 'bg-emerald-500/5 border-emerald-500/20 text-emerald-500' :
-                              job.status === 'failed' ? 'bg-red-500/5 border-red-500/20 text-red-500' : 'bg-amber-500/5 border-amber-500/20 text-amber-500'
-                            }`}>
-                              {job.status.toUpperCase()}
-                            </div>
-                            <ArrowUpRight className="h-3.5 w-3.5 text-muted-foreground/30 group-hover:text-foreground transition-colors" />
-                          </div>
+                <div className="space-y-2">
+                  <h3 className="text-sm font-bold">Settings used</h3>
+                  {selectedJob.options && Object.keys(selectedJob.options).length > 0 ? (
+                    <dl className="divide-y divide-border rounded-xl border border-border text-sm">
+                      {Object.entries(selectedJob.options).map(([key, val]) => (
+                        <div key={key} className="flex justify-between gap-4 px-3 py-2">
+                          <dt className="text-muted-foreground">{key.replace(/_/g, ' ')}</dt>
+                          <dd className="text-right font-medium break-all">{String(val)}</dd>
                         </div>
-                      )
-                    })
+                      ))}
+                    </dl>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">Default settings.</p>
                   )}
                 </div>
-
-                <div className="border-t border-border/40 bg-muted/20 px-4 py-2 flex items-center justify-between text-[9px] font-mono text-muted-foreground select-none shrink-0">
-                  <span className="flex items-center gap-1">
-                    <span className="h-1 w-1 rounded-full bg-emerald-500 animate-pulse" />
-                    SECURE CONSOLE LINK OK
-                  </span>
-                  <span>CLICK ROW TO AUDIT OPTIONS</span>
-                </div>
               </div>
-            )}
 
-            {/* VIEW TARGET B: CONFIGURATION DRILL DOWN DETAILS VIEW */}
-            {activeModalView === 'detail' && selectedJob && (
-              <div className="flex flex-col flex-1 min-h-0 overflow-hidden bg-background">
-                <div className="flex-1 overflow-y-auto p-5 space-y-4 font-mono text-xs">
-                  <div className="grid grid-cols-3 border-b border-border/40 pb-2 text-muted-foreground text-[10px] uppercase font-bold select-none">
-                    <span>Validation Parameter</span>
-                    <span className="col-span-2">System Schema Reference</span>
-                  </div>
-
-                  <div className="grid grid-cols-3 py-2 border-b border-border/30">
-                    <span className="text-muted-foreground select-none">Job Identity</span>
-                    <span className="col-span-2 text-foreground font-bold break-all select-all">{selectedJob.id}</span>
-                  </div>
-
-                  <div className="grid grid-cols-3 py-2 border-b border-border/30">
-                    <span className="text-muted-foreground select-none">Conversion Match</span>
-                    <span className="col-span-2 text-foreground font-bold">{selectedJob.conversionType}</span>
-                  </div>
-
-                  <div className="grid grid-cols-3 py-2 border-b border-border/30">
-                    <span className="text-muted-foreground select-none">Source Format</span>
-                    <span className="col-span-2">
-                      <Badge variant="outline" className="font-mono text-[10px] rounded uppercase select-none">{selectedJob.sourceFormat}</Badge>
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-3 py-2 border-b border-border/30">
-                    <span className="text-muted-foreground select-none">Target Format</span>
-                    <span className="col-span-2">
-                      <Badge variant="outline" className="font-mono text-[10px] rounded uppercase border-emerald-500/30 text-emerald-500 bg-emerald-500/5 select-none">{selectedJob.targetFormat}</Badge>
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-3 py-2 border-b border-border/30">
-                    <span className="text-muted-foreground select-none">Timestamp Logs</span>
-                    <span className="col-span-2 text-foreground font-bold">{new Date(selectedJob.createdAt).toLocaleString()}</span>
-                  </div>
-
-                  <div className="space-y-2 pt-2">
-                    <div className="flex items-center gap-1.5 text-muted-foreground text-[10px] uppercase font-bold select-none">
-                      <SlidersHorizontal className="h-3 w-3 text-emerald-500" />
-                      <span>Denormalization Option Schema Metadata</span>
-                    </div>
-                    
-                    {selectedJob.options && Object.keys(selectedJob.options).length > 0 ? (
-                      <div className="bg-muted/40 border border-border/60 rounded-xl p-3.5 space-y-1.5 text-[11px]">
-                        {Object.entries(selectedJob.options).map(([key, val]) => (
-                          <div key={key} className="flex justify-between border-b border-border/20 last:border-none py-1">
-                            <span className="text-muted-foreground font-bold">{key}:</span>
-                            <span className="text-foreground font-black">{String(val)}</span>
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <div className="bg-muted/20 border border-border/40 text-center text-muted-foreground py-4 rounded-xl text-[10px] tracking-tight uppercase select-none">
-                        No custom options parsed for this transactional pipeline node.
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* MODAL BOTTOM ACTION ROW */}
-                <div className="border-t border-border/60 p-4 bg-muted/20 flex items-center justify-between shrink-0 select-none">
-                  <Button 
-                    variant="outline" 
-                    onClick={handleBackToFeed}
-                    className="rounded-xl h-9 text-xs font-bold px-3.5 flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <ArrowLeft className="h-3.5 w-3.5" />
-                    <span>Back to History</span>
-                  </Button>
-                  
-                  <div className="flex items-center gap-2">
-                    <Button variant="ghost" onClick={handleCloseMasterModal} className="rounded-xl h-9 text-xs font-bold px-3.5 cursor-pointer">Dismiss View</Button>
-                    <Link to="/convert" onClick={handleCloseMasterModal}>
-                      <Button className="rounded-xl h-9 text-xs font-black bg-emerald-500 hover:opacity-90 text-white px-4 tracking-wide flex items-center gap-1.5 shadow-xs cursor-pointer">
-                        <span>Open Workspace</span>
-                        <ArrowUpRight className="h-3.5 w-3.5" />
-                      </Button>
-                    </Link>
-                  </div>
-                </div>
+              <div className="flex justify-end gap-2 border-t border-border p-4">
+                <Button variant="outline" onClick={() => setSelectedJob(null)} className="h-9 rounded-xl px-4">
+                  Close
+                </Button>
+                <Button
+                  nativeButton={false}
+                  render={<Link to="/convert" />}
+                  onClick={() => setSelectedJob(null)}
+                  className="h-9 rounded-xl px-4 font-bold hover:bg-primary/90"
+                >
+                  {selectedJob.status === 'failed' ? 'Try again in converter' : 'Open converter'}
+                </Button>
               </div>
-            )}
-
-          </Card>
-        </div>,
-        document.body
-      )}
-
+            </div>
+          </div>,
+          document.body,
+        )}
     </div>
   )
 }

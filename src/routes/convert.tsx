@@ -7,19 +7,15 @@ import api from '@/lib/api'
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { AlertMatrix, type AlertMessage } from '@/components/ui/AlertMatrix'
 
 import {
   FileSpreadsheet,
-  ArrowRight,
-  Sparkles,
   Upload,
   Database,
   FileText,
-  Settings,
   ChevronLeft,
   ChevronRight,
   ChevronsLeft,
@@ -32,10 +28,10 @@ import {
   Table as TableIcon,
   Code,
   FileCode,
-  FileJson,
   X,
   Loader2,
-  Play
+  ArrowUp,
+  ArrowDown
 } from 'lucide-react'
 
 import {
@@ -135,7 +131,7 @@ function ConvertPage() {
 
       // ─── OPTION A: HYBRID IN-BROWSER STATIC COMPILER ───
       if (isStaticMode) {
-        setAlert({ type: 'pending', text: 'Initializing local sandbox thread architecture...' })
+        setAlert({ type: 'pending', text: 'Reading your file…' })
         
         // Simulates network frame delay for high density UI styling fidelity
         await new Promise((resolve) => setTimeout(resolve, 700))
@@ -143,13 +139,13 @@ function ConvertPage() {
         // Feed the file directly to your client-side data parsing layout store
         await parseFile(stableFilePayload)
         setActiveTab(chosenTargetFormat)
-        setAlert({ type: 'success', text: 'Data array compiled natively. Workspace sandbox operational.' })
+        setAlert({ type: 'success', text: 'File converted. Check the result below.' })
         setIsUploading(false)
         return
       }
 
       // ─── OPTION B: PRODUCTION CLOUD S3 PIPELINE ───
-      setAlert({ type: 'pending', text: 'Initializing conversion tracking metadata matrix...' })
+      setAlert({ type: 'pending', text: 'Preparing your conversion…' })
       const ext = stableFilePayload.name.split('.').pop()?.toLowerCase() || 'xlsx'
       
       const jobResponse = await api.post('/conversion_jobs', {
@@ -161,7 +157,7 @@ function ConvertPage() {
 
       const registeredJobId = jobResponse.data.id
 
-      setAlert({ type: 'pending', text: 'Streaming binary document packages securely down into S3 storage container...' })
+      setAlert({ type: 'pending', text: 'Uploading your file…' })
       const multipartPayload = new FormData()
       multipartPayload.append('file', stableFilePayload)
       multipartPayload.append('jobId', registeredJobId)
@@ -171,12 +167,12 @@ function ConvertPage() {
 
       await parseFile(stableFilePayload)
       setActiveTab(chosenTargetFormat)
-      setAlert({ type: 'success', text: 'Document successfully optimized. Architecture key logs generated on S3 storage.' })
+      setAlert({ type: 'success', text: 'File uploaded and converted. Check the result below.' })
     } catch (err: any) {
       console.error(err)
       setAlert({ 
         type: 'error', 
-        text: err.response?.data?.detail || 'Asset pipeline transfer lookup dropped out. Please try again.' 
+        text: err.response?.data?.detail || "We couldn't upload your file. Check your connection and try again." 
       })
     } finally {
       setIsUploading(false)
@@ -205,7 +201,7 @@ function ConvertPage() {
       setStagedFile(target)
       setAlert(null)
     } else {
-      setAlert({ type: 'error', text: "Unsupported file type. Please upload .xlsx, .xls, or .csv configuration records." })
+      setAlert({ type: 'error', text: "That file type isn't supported. Choose an .xlsx, .xls or .csv file." })
     }
   }
 
@@ -243,11 +239,11 @@ function ConvertPage() {
         cell: (info: any) => {
           const val = info.getValue()
           if (val === null || val === undefined) {
-            return <span className="text-muted-foreground/50 italic font-light text-xs">null</span>
+            return <span className="text-muted-foreground italic text-xs">null</span>
           }
           if (typeof val === 'boolean') {
             return (
-              <span className={`inline-flex items-center rounded-md px-1.5 py-0.5 text-xs font-medium ${val ? 'bg-emerald-500/10 text-emerald-400' : 'bg-rose-500/10 text-rose-400'}`}>
+              <span className={`inline-flex items-center rounded-md px-1.5 py-0.5 text-xs font-medium ${val ? 'bg-success/10 text-success' : 'bg-muted text-muted-foreground'}`}>
                 {val ? 'true' : 'false'}
               </span>
             )
@@ -363,239 +359,250 @@ function ConvertPage() {
     return columns.filter((col) => col.toLowerCase().includes(columnSearch.toLowerCase()))
   }, [columns, columnSearch])
 
+  const formatOptions: { id: ConversionTargetFormat; title: string; desc: string; icon: typeof Database }[] = [
+    { id: 'json', title: 'JSON', desc: 'For apps and APIs', icon: FileCode },
+    { id: 'sql', title: 'SQL', desc: 'A script to create and fill a table', icon: Database },
+    { id: 'csv', title: 'CSV', desc: 'A clean, plain spreadsheet', icon: FileText },
+    { id: 'xml', title: 'XML', desc: 'Tags you can name yourself', icon: Code },
+  ]
+
+  const isNumericColumn = (col: string) =>
+    /INT|DOUBLE|DECIMAL|NUMERIC|REAL/i.test(customTypes[col] || inferredTypes[col] || '')
+
+  const filteredRowCount = table.getFilteredRowModel().rows.length
+  const { pageIndex, pageSize } = table.getState().pagination
+  const shownFrom = filteredRowCount === 0 ? 0 : pageIndex * pageSize + 1
+  const shownTo = Math.min((pageIndex + 1) * pageSize, filteredRowCount)
+
+  const fieldLabel = 'text-sm font-medium text-muted-foreground'
+  const selectClass = 'h-9 w-full rounded-lg border border-border bg-background px-2.5 text-sm text-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50'
+
   return (
-    <div className="space-y-6 text-foreground pb-12 w-full max-w-none relative min-h-[70vh] text-left">
-      
-      {/* Dynamic Background Layout Accents */}
-      <div className="absolute inset-0 -z-10 overflow-hidden pointer-events-none">
-        <div className="absolute right-[-5%] top-[-5%] h-[400px] w-[400px] rounded-full bg-primary/5 blur-3xl" />
-        <div className="absolute left-[-10%] bottom-[5%] h-[350px] w-[350px] rounded-full bg-emerald-500/5 blur-3xl" />
-      </div>
+    <div className="flex flex-col gap-8">
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="space-y-1">
+          <h1 className="text-3xl font-black tracking-tight">Convert a spreadsheet</h1>
+          <p className="text-sm text-muted-foreground">
+            Turn an Excel or CSV file into SQL, JSON, CSV or XML.
+          </p>
+        </div>
+        {file && (
+          <Button variant="outline" onClick={handleClearWorkspace} className="self-start sm:self-auto">
+            <Trash2 aria-hidden="true" />
+            Start over
+          </Button>
+        )}
+      </header>
 
       <AlertMatrix message={alert} onClose={() => setAlert(null)} />
 
       {isLoading || isUploading ? (
-        <div className="flex flex-col min-h-[50vh] w-full items-center justify-center space-y-4 border border-border/40 bg-card/10 rounded-2xl backdrop-blur-md">
-          <Loader2 className="h-10 w-10 animate-spin text-primary" />
-          <div className="text-center space-y-1">
-            <h3 className="font-black text-sm tracking-tight text-foreground">Executing Asset Conversion Engine</h3>
-            <p className="text-xs text-muted-foreground max-w-xs px-4">
-              {isStaticMode ? 'Processing rows locally, setting configuration maps, and compiling schemas...' : 'Streaming raw boundaries to cloud buckets, initializing tracking logs, and computing schema rules...'}
+        <div
+          role="status"
+          aria-live="polite"
+          className="flex min-h-[40vh] flex-col items-center justify-center gap-4 rounded-2xl border bg-card p-8 text-center"
+        >
+          <Loader2 aria-hidden="true" className="h-8 w-8 animate-spin text-primary" />
+          <div className="space-y-1">
+            <h2 className="text-base font-bold">Converting your file…</h2>
+            <p className="max-w-sm text-sm text-muted-foreground">
+              {isStaticMode
+                ? 'Reading the rows in your browser. This usually takes a few seconds.'
+                : 'Uploading and reading your file. This usually takes a few seconds.'}
             </p>
           </div>
         </div>
       ) : (
         <>
-          {/* STAGE A: NO FILE ATTACHED */}
+          {/* Step 1: no file yet */}
           {!file && !stagedFile && (
-            <>
-              <section className="rounded-2xl border border-border/40 bg-card/40 p-6 sm:p-8 relative overflow-hidden backdrop-blur-md shadow-xs animate-in fade-in-50 duration-200">
-                <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between relative z-10">
-                  <div className="space-y-2">
-                    <div className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1 text-xs font-black text-primary backdrop-blur-sm border border-primary/10">
-                      <Sparkles className="h-3.5 w-3.5 text-primary animate-pulse" />
-                      Production Pipeline Router
-                    </div>
-                    <h1 className="text-2xl sm:text-4xl font-black tracking-tight leading-none">Convert files in a single workflow</h1>
-                    <p className="max-w-2xl text-xs sm:text-sm text-muted-foreground leading-relaxed font-medium">
-                      Select or drop spreadsheets (XLSX, XLS, or CSV), choose your explicit target output format configurations, and initialize real-time data optimization maps.
-                    </p>
-                  </div>
-                  <Button
-                    className="w-full sm:w-auto rounded-xl px-6 h-11 text-xs font-bold shrink-0 shadow-lg hover:shadow transition-all cursor-pointer"
-                    onClick={() => fileInputRef.current?.click()}
-                  >
-                    Select File Channel
-                    <ArrowRight className="ml-2 h-3.5 w-3.5" />
-                  </Button>
-                </div>
-              </section>
-
-              <div
-                onDragEnter={handleDrag}
-                onDragLeave={handleDrag}
-                onDragOver={handleDrag}
-                onDrop={handleDrop}
-                onClick={() => fileInputRef.current?.click()}
-                className={`relative cursor-pointer rounded-2xl border border-dashed p-8 sm:p-16 text-center backdrop-blur-xs transition-all ${
-                  dragActive ? 'border-primary bg-primary/5 scale-[0.99]' : 'border-border/60 bg-card/20 hover:border-primary/40 hover:bg-card/30 shadow-md'
-                }`}
-              >
-                <input type="file" ref={fileInputRef} onChange={handleFileInput} accept=".xlsx,.xls,.csv" className="hidden" />
-                <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary border border-primary/20">
-                  <Upload className="h-6 w-6 text-primary" />
-                </div>
-                <h3 className="text-lg sm:text-2xl font-black tracking-tight">Drag & drop your file here</h3>
-                <p className="mt-1 text-xs sm:text-sm text-muted-foreground max-w-xs mx-auto font-medium">
-                  Drop any `.xlsx`, `.xls` or `.csv` spreadsheet to stage target compilation properties.
-                </p>
-                <div className="mt-4 flex flex-wrap items-center justify-center gap-1.5">
-                  {['.xlsx', '.xls', '.csv'].map((ext) => (
-                    <Badge key={ext} variant="secondary" className="text-[9px] font-black rounded-full px-2.5 py-0.5 border border-border/40 bg-background/50 text-muted-foreground">
-                      {ext}
-                    </Badge>
-                  ))}
-                </div>
+            <div
+              onDragEnter={handleDrag}
+              onDragLeave={handleDrag}
+              onDragOver={handleDrag}
+              onDrop={handleDrop}
+              onClick={() => fileInputRef.current?.click()}
+              className={`flex cursor-pointer flex-col items-center rounded-2xl border-2 border-dashed p-8 text-center transition-colors sm:p-16 ${
+                dragActive ? 'border-primary bg-primary/5' : 'border-border bg-card hover:border-primary/50'
+              }`}
+            >
+              <input
+                type="file"
+                ref={fileInputRef}
+                onChange={handleFileInput}
+                accept=".xlsx,.xls,.csv"
+                className="hidden"
+                aria-label="Spreadsheet file"
+              />
+              <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                <Upload aria-hidden="true" className="h-6 w-6" />
               </div>
-            </>
+              <h2 className="text-xl font-bold tracking-tight">
+                {dragActive ? 'Drop to add your file' : 'Drop your spreadsheet here'}
+              </h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Drop an .xlsx, .xls or .csv file, or
+              </p>
+              {/* Click bubbles to the drop zone, which opens the file picker */}
+              <Button type="button" size="lg" className="mt-4 px-5">
+                Choose a file
+              </Button>
+            </div>
           )}
 
-          {/* STAGE B: FILE SELECTED - CONFIGURING DESTINATION METRICS */}
+          {/* Step 2: file chosen, pick an output format */}
           {!file && stagedFile && (
-            <Card className="rounded-2xl border border-border/40 bg-card/20 backdrop-blur-md shadow-xl max-w-xl mx-auto p-6 animate-in zoom-in-95 duration-200">
+            <Card className="mx-auto w-full max-w-xl rounded-2xl p-6">
               <div className="space-y-6">
-                <div className="flex items-center justify-between gap-4 border-b border-border/20 pb-4">
-                  <div className="min-w-0">
-                    <span className="text-[10px] font-black uppercase tracking-wider text-primary">File Staged Successfully</span>
-                    <h2 className="text-base sm:text-lg font-black tracking-tight truncate text-foreground mt-0.5">{stagedFile.name}</h2>
-                    <p className="text-[11px] text-muted-foreground mt-0.5 font-medium">Size Matrix: {formatBytes(stagedFile.size)}</p>
+                <div className="flex items-start justify-between gap-4">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <FileSpreadsheet aria-hidden="true" className="h-8 w-8 shrink-0 text-primary" />
+                    <div className="min-w-0">
+                      <h2 className="truncate text-lg font-bold tracking-tight">{stagedFile.name}</h2>
+                      <p className="text-sm text-muted-foreground tabular-nums">{formatBytes(stagedFile.size)}</p>
+                    </div>
                   </div>
-                  <Button variant="ghost" size="icon" onClick={handleClearWorkspace} className="rounded-xl h-8 w-8 text-muted-foreground hover:text-destructive hover:bg-destructive/10 cursor-pointer">
-                    <X className="h-4 w-4" />
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={handleClearWorkspace}
+                    aria-label="Remove file"
+                    className="text-muted-foreground hover:text-destructive"
+                  >
+                    <X aria-hidden="true" />
                   </Button>
                 </div>
 
                 <div className="space-y-3">
-                  <Label className="text-[11px] font-black uppercase tracking-wider text-muted-foreground/90">Target Conversion Target Destination</Label>
-                  <p className="text-xs text-muted-foreground leading-normal font-medium">
-                    Choose how you want your data structure to transform before initializing compile and parsing execution loops:
-                  </p>
-                  
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1.5">
-                    {[
-                      { id: 'json', title: 'JSON Array Model', desc: 'Object mapping collections frameworks.', icon: <FileCode className="h-4 w-4 text-purple-400" /> },
-                      { id: 'sql', title: 'Relational SQL Script', desc: 'Auto type inference schemas batch.', icon: <Database className="h-4 w-4 text-blue-400" /> },
-                      { id: 'csv', title: 'Clean CSV Sheet', desc: 'Sanitized double quote rows escape.', icon: <FileText className="h-4 w-4 text-emerald-400" /> },
-                      { id: 'xml', title: 'Hierarchical XML Matrix', desc: 'Custom element tag dataset mapping.', icon: <Code className="h-4 w-4 text-orange-400" /> },
-                    ].map((opt) => (
-                      <div
-                        key={opt.id}
-                        onClick={() => setChosenTargetFormat(opt.id as any)}
-                        className={`p-3 rounded-xl border cursor-pointer transition-all ${
-                          chosenTargetFormat === opt.id
-                            ? 'border-primary bg-primary/5 shadow-inner'
-                            : 'border-border/60 bg-background/40 hover:border-border hover:bg-card/40'
-                        }`}
-                      >
-                        <div className="flex items-center gap-2.5">
-                          <div className="rounded-lg bg-background p-1.5 border border-border/40">{opt.icon}</div>
-                          <div>
-                            <h4 className="text-xs font-bold text-foreground">{opt.title}</h4>
-                            <p className="text-[10px] text-muted-foreground leading-none mt-0.5">{opt.desc}</p>
-                          </div>
-                        </div>
-                      </div>
-                    ))}
+                  <h3 id="format-label" className="text-sm font-semibold">Convert to</h3>
+                  <div role="radiogroup" aria-labelledby="format-label" className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    {formatOptions.map(({ id, title, desc, icon: Icon }) => {
+                      const selected = chosenTargetFormat === id
+                      return (
+                        <button
+                          key={id}
+                          type="button"
+                          role="radio"
+                          aria-checked={selected}
+                          onClick={() => setChosenTargetFormat(id)}
+                          className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 ${
+                            selected ? 'border-primary bg-primary/5' : 'border-border hover:bg-muted'
+                          }`}
+                        >
+                          <Icon aria-hidden="true" className={`h-5 w-5 shrink-0 ${selected ? 'text-primary' : 'text-muted-foreground'}`} />
+                          <span>
+                            <span className="block text-sm font-semibold">{title}</span>
+                            <span className="block text-xs text-muted-foreground">{desc}</span>
+                          </span>
+                        </button>
+                      )
+                    })}
                   </div>
                 </div>
 
-                <div className="flex gap-3 pt-2 border-t border-border/20">
-                  <Button variant="outline" onClick={handleClearWorkspace} className="flex-1 rounded-xl h-10 font-bold text-xs border-border/80 cursor-pointer">
+                <div className="flex gap-3">
+                  <Button variant="outline" size="lg" onClick={handleClearWorkspace} className="flex-1">
                     Cancel
                   </Button>
-                  <Button onClick={processDocumentPipeline} className="flex-1 rounded-xl h-10 font-bold cursor-pointer text-xs bg-primary text-primary-foreground gap-2 shadow-lg">
-                    <Play className="h-3 w-3 fill-current" />
-                    Commit Conversion
+                  <Button size="lg" onClick={processDocumentPipeline} className="flex-1">
+                    Convert to {chosenTargetFormat.toUpperCase()}
                   </Button>
                 </div>
               </div>
             </Card>
           )}
 
-          {/* STAGE C: DATA PROCESS COMPLETION - VIEWPORT CANVAS */}
+          {/* Step 3: result */}
           {file && (
-            <div className="space-y-6 w-full animate-in fade-in-40 duration-300">
-              
-              {/* TOP PROFILE CONTROL DASHBOARD CARD */}
-              <Card className="rounded-2xl border border-border/40 bg-card/20 backdrop-blur-md shadow-md w-full overflow-hidden">
-                <CardContent className="p-5">
-                  <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between w-full">
-                    
-                    <div className="flex items-center gap-3 w-full lg:w-auto">
-                      <div className="rounded-xl bg-emerald-500/10 p-3 text-emerald-400 shrink-0 border border-emerald-500/20">
-                        <FileSpreadsheet className="h-6 w-6 text-emerald-400" />
+            <div className="flex flex-col gap-6">
+              <Card className="rounded-2xl">
+                <CardContent className="flex flex-col gap-5 p-5 lg:flex-row lg:items-end lg:justify-between">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <FileSpreadsheet aria-hidden="true" className="h-8 w-8 shrink-0 text-primary" />
+                    <div className="min-w-0">
+                      <h2 className="truncate text-lg font-bold tracking-tight">{fileName}</h2>
+                      <p className="text-sm text-muted-foreground tabular-nums">
+                        {formatBytes(fileSize)} · Sheet <span className="font-medium text-foreground">{currentSheet}</span> · {rawRows.length.toLocaleString()} rows
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:flex md:flex-wrap md:items-end">
+                    {sheets.length > 1 && (
+                      <div className="flex w-full flex-col gap-1.5 md:w-40">
+                        <Label htmlFor="sheet-select" className={fieldLabel}>Sheet</Label>
+                        <select id="sheet-select" value={currentSheet || ''} onChange={(e) => setSheet(e.target.value)} className={selectClass}>
+                          {sheets.map((sheet) => <option key={sheet} value={sheet}>{sheet}</option>)}
+                        </select>
                       </div>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <h2 className="text-base sm:text-lg font-black tracking-tight truncate max-w-[180px] sm:max-w-[320px]">{fileName}</h2>
-                          <Badge variant="outline" className="text-[9px] font-black rounded-full px-2 py-0.5 bg-background border-border/60">{formatBytes(fileSize)}</Badge>
-                        </div>
-                        <p className="text-[11px] text-muted-foreground mt-0.5 flex items-center gap-1.5 font-medium">
-                          <span>Sheet: <b className="text-foreground">{currentSheet}</b></span>
-                          <span>•</span>
-                          <span>Total Rows: <b className="text-foreground">{rawRows.length}</b></span>
-                        </p>
-                      </div>
+                    )}
+
+                    <div className="flex w-full flex-col gap-1.5 md:w-44">
+                      <Label htmlFor="table-name" className={fieldLabel}>Table name</Label>
+                      <Input id="table-name" type="text" value={tableName} onChange={(e) => setTableName(e.target.value)} placeholder="my_table" className="h-9" />
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 md:flex md:flex-wrap items-end gap-3.5 w-full lg:w-auto">
-                      {sheets.length > 1 && (
-                        <div className="flex flex-col gap-1.5 w-full md:w-36">
-                          <Label className="text-[10px] font-black uppercase tracking-wider text-muted-foreground/80">Select Sheet</Label>
-                          <select value={currentSheet || ''} onChange={(e) => setSheet(e.target.value)} className="h-9 w-full rounded-xl border border-border/60 bg-background px-2.5 text-xs focus:outline-none font-semibold text-foreground/90 shadow-xs">
-                            {sheets.map((sheet) => <option key={sheet} value={sheet}>{sheet}</option>)}
-                          </select>
-                        </div>
-                      )}
-
-                      <div className="flex flex-col gap-1.5 w-full md:w-40">
-                        <Label className="text-[10px] font-black uppercase tracking-wider text-muted-foreground/80">SQL Table Name</Label>
-                        <Input type="text" value={tableName} onChange={(e) => setTableName(e.target.value)} placeholder="table_name" className="h-9 w-full rounded-xl border border-border/60 bg-background/50 text-xs focus-visible:ring-primary/10 shadow-xs font-semibold" />
+                    <div className="flex w-full flex-col gap-1.5 md:w-auto">
+                      <span id="dialect-label" className={fieldLabel}>Database</span>
+                      <div role="radiogroup" aria-labelledby="dialect-label" className="inline-flex w-full gap-0.5 rounded-lg border bg-muted p-0.5">
+                        {[
+                          { value: 'mysql', label: 'MySQL' },
+                          { value: 'postgres', label: 'PostgreSQL' },
+                          { value: 'sqlite', label: 'SQLite' },
+                        ].map(({ value, label }) => (
+                          <button
+                            key={value}
+                            type="button"
+                            role="radio"
+                            aria-checked={dbDialect === value}
+                            onClick={() => setDbDialect(value as any)}
+                            className={`flex-1 cursor-pointer whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 ${
+                              dbDialect === value ? 'bg-card text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground'
+                            }`}
+                          >
+                            {label}
+                          </button>
+                        ))}
                       </div>
-
-                      <div className="flex flex-col gap-1.5 w-full md:w-auto">
-                        <Label className="text-[10px] font-black uppercase tracking-wider text-muted-foreground/80">Database Dialect</Label>
-                        <div className="inline-flex bg-background/50 border border-border/60 rounded-xl p-0.5 gap-0.5 w-full justify-between shadow-xs">
-                          {[
-                            { value: 'mysql', label: 'MySQL', icon: Database },
-                            { value: 'postgres', label: 'PostgreSQL', icon: FileJson },
-                            { value: 'sqlite', label: 'SQLite', icon: TableIcon },
-                          ].map(({ value, label, icon: Icon }) => (
-                            <button
-                              key={value}
-                              type="button"
-                              onClick={() => setDbDialect(value as any)}
-                              className={`flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-[10px] font-black transition-all whitespace-nowrap cursor-pointer ${dbDialect === value ? 'bg-card border border-border/50 text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground'}`}
-                            >
-                              <Icon className="h-3 w-3 shrink-0" />
-                              <span className="hidden sm:inline">{label}</span>
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-
-                      <Button variant="outline" size="icon" className="h-9 w-9 rounded-xl shrink-0 ml-auto md:ml-0 border-border/80 hover:bg-destructive/10 hover:text-destructive hover:border-destructive/30 shadow-xs cursor-pointer" title="Clear Workspace" onClick={handleClearWorkspace}>
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
                     </div>
-
                   </div>
                 </CardContent>
               </Card>
 
-              {/* TWO PANEL CANVAS CONTENT WORKSPACE SPLIT */}
-              <div className="flex flex-col lg:grid lg:grid-cols-[280px_1fr] xl:grid-cols-[320px_1fr] gap-6 items-start w-full">
-                
-                {/* COLUMN FIELD OVERRIDES CONTROLLER BAR MAP */}
-                <Card className="w-full rounded-2xl border border-border/40 bg-card/10 backdrop-blur-md shadow-md h-auto lg:max-h-[650px] overflow-hidden flex flex-col shrink-0">
-                  <CardHeader className="p-4 pb-2 border-b border-border/10 bg-muted/20">
-                    <div className="flex items-center gap-1.5">
-                      <Settings className="h-3.5 w-3.5 text-primary" />
-                      <CardTitle className="text-xs sm:text-sm font-black tracking-tight">Columns Map</CardTitle>
-                    </div>
-                    <CardDescription className="text-[11px] font-medium text-muted-foreground">Isolate fields or override code types.</CardDescription>
+              <div className="grid items-start gap-6 lg:grid-cols-[280px_1fr] xl:grid-cols-[320px_1fr]">
+                {/* Column settings */}
+                <Card className="flex w-full flex-col overflow-hidden rounded-2xl lg:max-h-[650px]">
+                  <CardHeader className="border-b p-4">
+                    <CardTitle className="text-base font-bold">Columns</CardTitle>
+                    <CardDescription className="text-sm">Untick a column to leave it out. Change its SQL type if needed.</CardDescription>
                   </CardHeader>
 
-                  <CardContent className="p-4 pt-4 space-y-3 overflow-hidden flex flex-col w-full">
+                  <CardContent className="flex w-full flex-col gap-3 overflow-hidden p-4">
                     <div className="relative w-full">
-                      <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-                      <Input placeholder="Search columns..." value={columnSearch} onChange={(e) => setColumnSearch(e.target.value)} className="h-8 pl-8 text-xs rounded-xl bg-background/50 border-border/60 shadow-xs font-semibold focus-visible:ring-primary/10" />
+                      <Search aria-hidden="true" className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                      <Input
+                        aria-label="Search columns"
+                        placeholder="Search columns"
+                        value={columnSearch}
+                        onChange={(e) => setColumnSearch(e.target.value)}
+                        className="h-9 pl-8 pr-8"
+                      />
                       {columnSearch && (
-                        <button onClick={() => setColumnSearch('')} className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded-full hover:bg-muted cursor-pointer"><X className="h-3 w-3" /></button>
+                        <button
+                          type="button"
+                          aria-label="Clear column search"
+                          onClick={() => setColumnSearch('')}
+                          className="absolute right-1.5 top-1/2 flex h-6 w-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-muted"
+                        >
+                          <X aria-hidden="true" className="h-3.5 w-3.5" />
+                        </button>
                       )}
                     </div>
 
-                    <div className="overflow-y-auto max-h-[300px] lg:max-h-[440px] pr-1 space-y-2.5 divide-y divide-border/10 scrollbar-none">
+                    <div className="max-h-[300px] space-y-3 divide-y overflow-y-auto pr-1 lg:max-h-[440px]">
+                      {filteredColumns.length === 0 && (
+                        <p className="py-4 text-center text-sm text-muted-foreground">No columns match “{columnSearch}”.</p>
+                      )}
                       {filteredColumns.map((col) => {
                         const isExcluded = !!columnExclusions[col]
                         const inferredType = inferredTypes[col] || 'VARCHAR(255)'
@@ -603,22 +610,50 @@ function ConvertPage() {
                         const isPK = primaryKey === col
 
                         return (
-                          <div key={col} className={`pt-2.5 space-y-1.5 first:pt-0 transition-opacity ${isExcluded ? 'opacity-40' : ''}`}>
-                            <div className="flex items-center justify-between gap-2 w-full">
-                              <div className="flex items-center gap-2 min-w-0 flex-1">
-                                <input type="checkbox" id={`exclude-${col}`} checked={!isExcluded} onChange={() => toggleColumnExclusion(col)} className="rounded border-border/60 text-primary h-3.5 w-3.5 shrink-0 focus:ring-primary/10 cursor-pointer" />
-                                <Label htmlFor={`exclude-${col}`} className="text-xs font-bold truncate cursor-pointer select-none text-foreground/90 font-mono" title={col}>{col}</Label>
+                          <div key={col} className="space-y-2 pt-3 first:pt-0">
+                            <div className="flex w-full items-center justify-between gap-2">
+                              <div className="flex min-w-0 flex-1 items-center gap-2">
+                                <input
+                                  type="checkbox"
+                                  id={`exclude-${col}`}
+                                  checked={!isExcluded}
+                                  onChange={() => toggleColumnExclusion(col)}
+                                  className="h-4 w-4 shrink-0 cursor-pointer accent-primary"
+                                />
+                                <Label
+                                  htmlFor={`exclude-${col}`}
+                                  className={`cursor-pointer select-none truncate font-mono text-sm ${isExcluded ? 'text-muted-foreground line-through' : 'text-foreground'}`}
+                                  title={col}
+                                >
+                                  {col}
+                                </Label>
                               </div>
                               {!isExcluded && (
-                                <button onClick={() => setPrimaryKey(isPK ? null : col)} className={`px-2 py-0.5 rounded-md text-[9px] font-black border transition-all shadow-xs cursor-pointer ${isPK ? 'bg-amber-500/10 border-amber-500/30 text-amber-500 font-extrabold' : 'border-border/60 text-muted-foreground bg-background/40 font-bold'}`}>PK</button>
+                                <button
+                                  type="button"
+                                  onClick={() => setPrimaryKey(isPK ? null : col)}
+                                  aria-pressed={isPK}
+                                  aria-label={`Use ${col} as primary key`}
+                                  title="Primary key"
+                                  className={`cursor-pointer rounded-md border px-2 py-0.5 text-xs font-semibold transition-colors ${
+                                    isPK ? 'border-primary/40 bg-primary/10 text-primary' : 'border-border text-muted-foreground hover:text-foreground'
+                                  }`}
+                                >
+                                  Key
+                                </button>
                               )}
                             </div>
                             {!isExcluded && (
-                              <div className="flex items-center gap-1.5 pl-5 w-full">
-                                <span className="text-[9px] font-black text-muted-foreground/80 uppercase tracking-wider shrink-0">Type:</span>
-                                <select value={customType || inferredType} onChange={(e) => setColumnType(col, e.target.value)} className="h-7 w-full rounded-lg border border-border/60 bg-background/40 px-1.5 text-[11px] focus:outline-none font-semibold shadow-xs text-foreground/80">
-                                  <optgroup label="Auto-Inferred"><option value={inferredType}>{inferredType}</option></optgroup>
-                                  <optgroup label="Overrides">{sqlTypesList.filter(t => t !== inferredType).map(t => <option key={t} value={t}>{t}</option>)}</optgroup>
+                              <div className="flex w-full items-center gap-2 pl-6">
+                                <label htmlFor={`type-${col}`} className="shrink-0 text-xs text-muted-foreground">Type</label>
+                                <select
+                                  id={`type-${col}`}
+                                  value={customType || inferredType}
+                                  onChange={(e) => setColumnType(col, e.target.value)}
+                                  className="h-8 w-full rounded-lg border border-border bg-background px-2 text-xs text-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                                >
+                                  <optgroup label="Detected"><option value={inferredType}>{inferredType}</option></optgroup>
+                                  <optgroup label="Other types">{sqlTypesList.filter(t => t !== inferredType).map(t => <option key={t} value={t}>{t}</option>)}</optgroup>
                                 </select>
                               </div>
                             )}
@@ -629,76 +664,127 @@ function ConvertPage() {
                   </CardContent>
                 </Card>
 
-                {/* RIGHT PANEL DATA RENDER CONTAINER VIEWPORT */}
-                <div className="flex-1 w-full min-w-0 space-y-4">
-                  
-                  <div className="flex border-b border-border/40 gap-1.5 overflow-x-auto select-none scrollbar-none pb-px w-full">
+                {/* Preview and output */}
+                <div className="w-full min-w-0 space-y-4">
+                  <div role="tablist" aria-label="Result view" className="flex w-full gap-1 overflow-x-auto border-b">
                     {[
-                      { id: 'preview', label: 'Grid Preview', icon: <TableIcon className="h-3.5 w-3.5" /> },
-                      { id: 'sql', label: 'SQL Script', icon: <Database className="h-3.5 w-3.5" /> },
-                      { id: 'json', label: 'JSON Model', icon: <FileCode className="h-3.5 w-3.5" /> },
-                      { id: 'csv', label: 'CSV File', icon: <FileText className="h-3.5 w-3.5" /> },
-                      { id: 'xml', label: 'XML Matrix', icon: <Code className="h-3.5 w-3.5" /> },
-                    ].map((tab) => (
+                      { id: 'preview', label: 'Preview', icon: TableIcon },
+                      { id: 'sql', label: 'SQL', icon: Database },
+                      { id: 'json', label: 'JSON', icon: FileCode },
+                      { id: 'csv', label: 'CSV', icon: FileText },
+                      { id: 'xml', label: 'XML', icon: Code },
+                    ].map(({ id, label, icon: Icon }) => (
                       <button
-                        key={tab.id}
+                        key={id}
                         type="button"
-                        onClick={() => setActiveTab(tab.id as any)}
-                        className={`flex items-center gap-2 px-4 py-2 border-b-2 text-xs font-black transition-all whitespace-nowrap tracking-wide cursor-pointer ${activeTab === tab.id ? 'border-primary text-foreground bg-muted/10 rounded-t-xl' : 'border-transparent text-muted-foreground hover:text-foreground'}`}
+                        role="tab"
+                        aria-selected={activeTab === id}
+                        onClick={() => setActiveTab(id as any)}
+                        className={`-mb-px flex cursor-pointer items-center gap-2 whitespace-nowrap border-b-2 px-4 py-2 text-sm font-semibold transition-colors ${
+                          activeTab === id ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'
+                        }`}
                       >
-                        {tab.icon}
-                        <span>{tab.label}</span>
+                        <Icon aria-hidden="true" className="h-4 w-4" />
+                        {label}
                       </button>
                     ))}
                   </div>
 
-                  {/* TAB PREVIEW RENDER MATRICES */}
                   {activeTab === 'preview' && (
-                    <div className="space-y-4 w-full animate-in fade-in-40 duration-200">
-                      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between w-full">
+                    <div role="tabpanel" className="w-full space-y-4">
+                      <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                         <div className="relative w-full sm:max-w-xs">
-                          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-                          <Input placeholder="Filter records..." value={rowSearch} onChange={(e) => setRowSearch(e.target.value)} className="h-9 pl-8 text-xs rounded-xl bg-card/10 border-border/60 shadow-xs font-semibold focus-visible:ring-primary/10" />
+                          <Search aria-hidden="true" className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                          <Input
+                            aria-label="Search rows"
+                            placeholder="Search rows"
+                            value={rowSearch}
+                            onChange={(e) => setRowSearch(e.target.value)}
+                            className="h-9 pl-8 pr-8"
+                          />
                           {rowSearch && (
-                            <button onClick={() => setRowSearch('')} className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded-full hover:bg-muted cursor-pointer"><X className="h-3.5 w-3.5" /></button>
+                            <button
+                              type="button"
+                              aria-label="Clear row search"
+                              onClick={() => setRowSearch('')}
+                              className="absolute right-1.5 top-1/2 flex h-6 w-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-muted"
+                            >
+                              <X aria-hidden="true" className="h-3.5 w-3.5" />
+                            </button>
                           )}
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-2 justify-between sm:justify-end text-[11px] text-muted-foreground font-bold">
-                          <div className="flex items-center gap-1.5">
-                            <span>Page size:</span>
-                            <select value={table.getState().pagination.pageSize} onChange={(e) => table.setPageSize(Number(e.target.value))} className="h-7 rounded-md border border-border/60 bg-card px-1.5 text-[11px] focus:outline-none font-bold shadow-xs">
+                        <div className="flex flex-wrap items-center justify-between gap-4 text-sm text-muted-foreground sm:justify-end">
+                          <span className="tabular-nums">
+                            Showing {shownFrom}–{shownTo} of {filteredRowCount.toLocaleString()} rows
+                          </span>
+                          <div className="flex items-center gap-2">
+                            <label htmlFor="page-size">Rows per page</label>
+                            <select
+                              id="page-size"
+                              value={pageSize}
+                              onChange={(e) => table.setPageSize(Number(e.target.value))}
+                              className="h-8 rounded-lg border border-border bg-background px-2 text-sm text-foreground tabular-nums focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                            >
                               {[10, 25, 50].map((s) => <option key={s} value={s}>{s}</option>)}
                             </select>
                           </div>
-                          <span className="bg-muted/30 border border-border/10 px-2 py-0.5 rounded-md">Rows: {Math.min((table.getState().pagination.pageIndex + 1) * table.getState().pagination.pageSize, table.getFilteredRowModel().rows.length)} of {table.getFilteredRowModel().rows.length}</span>
                         </div>
                       </div>
 
-                      <div className="w-full overflow-x-auto rounded-2xl border border-border/50 bg-card/10 backdrop-blur-xs shadow-md scrollbar-none">
-                        <table className="w-full border-collapse text-left text-xs min-w-[500px]">
-                          <thead className="bg-muted/30 border-b border-border/40 font-black text-muted-foreground uppercase tracking-wider text-[10px]">
+                      <div className="w-full overflow-x-auto rounded-2xl border bg-card">
+                        <table className="w-full min-w-[500px] border-collapse text-left text-sm">
+                          <thead className="border-b bg-muted/50 text-xs font-semibold text-muted-foreground">
                             {table.getHeaderGroups().map((headerGroup) => (
                               <tr key={headerGroup.id}>
-                                {headerGroup.headers.map((header) => (
-                                  <th key={header.id} colSpan={header.colSpan} className="p-3.5 border-r border-border/10 cursor-pointer hover:bg-muted/40 select-none transition-colors" onClick={header.column.getToggleSortingHandler()}>
-                                    <div className="flex items-center gap-1.5 truncate max-w-[120px] font-mono">
-                                      {header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}
-                                      {header.column.getIsSorted() === 'asc' ? ' 🔼' : header.column.getIsSorted() === 'desc' ? ' 🔽' : null}
-                                    </div>
-                                  </th>
-                                ))}
+                                {headerGroup.headers.map((header) => {
+                                  const sorted = header.column.getIsSorted()
+                                  const numeric = isNumericColumn(header.column.id)
+                                  return (
+                                    <th
+                                      key={header.id}
+                                      colSpan={header.colSpan}
+                                      aria-sort={sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : 'none'}
+                                      className={`p-0 ${numeric ? 'text-right' : ''}`}
+                                    >
+                                      <button
+                                        type="button"
+                                        onClick={header.column.getToggleSortingHandler()}
+                                        className={`flex w-full cursor-pointer items-center gap-1 px-3 py-2.5 font-mono hover:bg-muted hover:text-foreground ${numeric ? 'justify-end' : ''}`}
+                                      >
+                                        <span className="max-w-[140px] truncate">
+                                          {header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}
+                                        </span>
+                                        {sorted === 'asc' && <ArrowUp aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />}
+                                        {sorted === 'desc' && <ArrowDown aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />}
+                                      </button>
+                                    </th>
+                                  )
+                                })}
                               </tr>
                             ))}
                           </thead>
-                          <tbody className="divide-y divide-border/10 font-medium text-foreground/80">
+                          <tbody className="divide-y">
+                            {table.getRowModel().rows.length === 0 && (
+                              <tr>
+                                <td colSpan={tableColumns.length || 1} className="p-6 text-center text-sm text-muted-foreground">
+                                  {rowSearch ? `No rows match “${rowSearch}”.` : 'This sheet has no rows.'}
+                                </td>
+                              </tr>
+                            )}
                             {table.getRowModel().rows.map((row) => (
-                              <tr key={row.id} className="hover:bg-muted/5 transition-colors">
-                                {row.getVisibleCells().map((cell) => (
-                                  <td key={cell.id} className="p-3 border-r border-border/10 truncate max-w-[150px] font-mono font-medium text-xs text-foreground/90">
-                                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                                  </td>
-                                ))}
+                              <tr key={row.id} className="hover:bg-muted/50">
+                                {row.getVisibleCells().map((cell) => {
+                                  const numeric = typeof cell.getValue() === 'number' || isNumericColumn(cell.column.id)
+                                  return (
+                                    <td
+                                      key={cell.id}
+                                      className={`max-w-[160px] truncate px-3 py-2 font-mono text-xs ${numeric ? 'text-right tabular-nums' : ''}`}
+                                    >
+                                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                                    </td>
+                                  )
+                                })}
                               </tr>
                             ))}
                           </tbody>
@@ -706,71 +792,88 @@ function ConvertPage() {
                       </div>
 
                       {table.getPageCount() > 1 && (
-                        <div className="flex items-center justify-between gap-2 pt-2 w-full">
+                        <nav aria-label="Pagination" className="flex w-full items-center justify-between gap-2">
                           <div className="flex items-center gap-1">
-                            <Button variant="outline" size="icon" onClick={() => table.setPageIndex(0)} disabled={!table.getCanPreviousPage()} className="h-7 w-7 rounded-lg border-border/80 shadow-xs cursor-pointer"><ChevronsLeft className="h-3.5 w-3.5" /></Button>
-                            <Button variant="outline" size="icon" onClick={() => table.previousPage()} disabled={!table.getCanPreviousPage()} className="h-7 w-7 rounded-lg border-border/80 shadow-xs cursor-pointer"><ChevronLeft className="h-3.5 w-3.5" /></Button>
+                            <Button variant="outline" size="icon" aria-label="First page" onClick={() => table.setPageIndex(0)} disabled={!table.getCanPreviousPage()}><ChevronsLeft aria-hidden="true" /></Button>
+                            <Button variant="outline" size="icon" aria-label="Previous page" onClick={() => table.previousPage()} disabled={!table.getCanPreviousPage()}><ChevronLeft aria-hidden="true" /></Button>
                           </div>
-                          <span className="text-[11px] font-black text-muted-foreground bg-muted/20 px-2.5 py-0.5 rounded-full border border-border/10 shadow-inner">Page {table.getState().pagination.pageIndex + 1} / {table.getPageCount()}</span>
+                          <span className="text-sm text-muted-foreground tabular-nums">
+                            Page {pageIndex + 1} of {table.getPageCount()}
+                          </span>
                           <div className="flex items-center gap-1">
-                            <Button variant="outline" size="icon" onClick={() => table.nextPage()} disabled={!table.getCanNextPage()} className="h-7 w-7 rounded-lg border-border/80 shadow-xs cursor-pointer"><ChevronRight className="h-3.5 w-3.5" /></Button>
-                            <Button variant="outline" size="icon" onClick={() => table.setPageIndex(table.getPageCount() - 1)} disabled={!table.getCanNextPage()} className="h-7 w-7 rounded-lg border-border/80 shadow-xs cursor-pointer"><ChevronsRight className="h-3.5 w-3.5" /></Button>
+                            <Button variant="outline" size="icon" aria-label="Next page" onClick={() => table.nextPage()} disabled={!table.getCanNextPage()}><ChevronRight aria-hidden="true" /></Button>
+                            <Button variant="outline" size="icon" aria-label="Last page" onClick={() => table.setPageIndex(table.getPageCount() - 1)} disabled={!table.getCanNextPage()}><ChevronsRight aria-hidden="true" /></Button>
                           </div>
-                        </div>
+                        </nav>
                       )}
                     </div>
                   )}
 
-                  {/* HIGH-DENSITY EXP DATA TEXT TERMINAL OUTPUT VIEW */}
                   {activeTab !== 'preview' && (
-                    <div className="space-y-3 w-full animate-in fade-in-40 duration-200">
-                      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between p-4 rounded-2xl border border-border/50 bg-card/10 backdrop-blur-md shadow-md w-full">
-                        
-                        <div className="flex items-center gap-3 w-full sm:w-auto">
+                    <div role="tabpanel" className="w-full space-y-3">
+                      <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="flex w-full items-center gap-3 sm:w-auto">
                           {activeTab === 'json' && (
-                            <div className="flex items-center gap-2 w-full">
-                              <span className="text-[11px] font-black text-muted-foreground uppercase tracking-wider shrink-0">Layout:</span>
-                              <select value={jsonFormat} onChange={(e) => setJsonFormat(e.target.value as any)} className="h-8 rounded-lg border border-border/60 bg-background px-2.5 text-xs focus:outline-none font-semibold shadow-xs text-foreground/90 w-full sm:w-auto">
-                                <option value="object-array">Array of Objects</option>
-                                <option value="array-array">Array of Arrays (Grid table)</option>
-                                <option value="keyed-object">Keyed JSON Object</option>
+                            <div className="flex w-full items-center gap-2">
+                              <label htmlFor="json-format" className="shrink-0 text-sm text-muted-foreground">Shape</label>
+                              <select
+                                id="json-format"
+                                value={jsonFormat}
+                                onChange={(e) => setJsonFormat(e.target.value as any)}
+                                className="h-8 w-full rounded-lg border border-border bg-background px-2.5 text-sm text-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:w-auto"
+                              >
+                                <option value="object-array">List of objects</option>
+                                <option value="array-array">List of rows (arrays)</option>
+                                <option value="keyed-object">Object keyed by primary key</option>
                               </select>
                             </div>
                           )}
 
                           {activeTab === 'xml' && (
-                            <div className="flex items-center gap-3 flex-wrap sm:flex-nowrap w-full">
-                              <div className="flex items-center gap-2"><span className="text-[11px] font-black text-muted-foreground uppercase tracking-wider">Root:</span><Input type="text" value={xmlRootElement} onChange={(e) => setXmlRootElement(e.target.value)} className="h-8 w-24 text-xs rounded-lg border-border/60 bg-background font-mono" /></div>
-                              <div className="flex items-center gap-2"><span className="text-[11px] font-black text-muted-foreground uppercase tracking-wider">Row:</span><Input type="text" value={xmlRowElement} onChange={(e) => setXmlRowElement(e.target.value)} className="h-8 w-24 text-xs rounded-lg border-border/60 bg-background font-mono" /></div>
+                            <div className="flex w-full flex-wrap items-center gap-4 sm:flex-nowrap">
+                              <div className="flex items-center gap-2">
+                                <label htmlFor="xml-root" className="text-sm text-muted-foreground">Root tag</label>
+                                <Input id="xml-root" type="text" value={xmlRootElement} onChange={(e) => setXmlRootElement(e.target.value)} className="h-8 w-28 font-mono" />
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <label htmlFor="xml-row" className="text-sm text-muted-foreground">Row tag</label>
+                                <Input id="xml-row" type="text" value={xmlRowElement} onChange={(e) => setXmlRowElement(e.target.value)} className="h-8 w-28 font-mono" />
+                              </div>
                             </div>
                           )}
 
-                          {activeTab === 'sql' && <span className="text-[11px] font-bold text-muted-foreground/80 leading-tight">Includes automated <code>DROP TABLE</code> parameter queries.</span>}
-                          {activeTab === 'csv' && <span className="text-[11px] font-bold text-muted-foreground/80 leading-tight">Formatted with standard double quote escape constraints.</span>}
+                          {activeTab === 'sql' && (
+                            <p className="text-sm text-muted-foreground">
+                              Starts with <code className="font-mono text-foreground">DROP TABLE IF EXISTS</code>, so running it replaces a table with the same name.
+                            </p>
+                          )}
+                          {activeTab === 'csv' && (
+                            <p className="text-sm text-muted-foreground">Values that contain commas or quotes are wrapped in double quotes.</p>
+                          )}
                         </div>
 
-                        <div className="flex items-center gap-2 w-full sm:w-auto justify-end border-t border-border/10 pt-3 sm:pt-0 sm:border-none">
-                          <Button variant="outline" onClick={handleCopy} className="flex-1 sm:flex-initial h-8 px-4 rounded-xl text-[11px] font-black gap-1.5 border-border/80 shadow-xs cursor-pointer">
-                            {copied ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
-                            <span>{copied ? 'Copied!' : 'Copy Code'}</span>
+                        <div className="flex w-full items-center justify-end gap-2 sm:w-auto">
+                          <Button variant="outline" onClick={handleCopy} className="flex-1 sm:flex-initial">
+                            {copied ? <Check aria-hidden="true" className="text-success" /> : <Copy aria-hidden="true" />}
+                            <span aria-live="polite">{copied ? 'Copied' : 'Copy'}</span>
                           </Button>
-                          <Button onClick={handleDownload} className="flex-1 sm:flex-initial h-8 px-4 rounded-xl text-[11px] font-black gap-1.5 bg-primary text-primary-foreground shadow-md hover:shadow transition-all cursor-pointer">
-                            <Download className="h-3 w-3" />
-                            <span>Download</span>
+                          <Button onClick={handleDownload} className="flex-1 sm:flex-initial">
+                            <Download aria-hidden="true" />
+                            Download .{activeTab}
                           </Button>
                         </div>
                       </div>
 
-                      <div className="relative rounded-2xl border border-border/60 bg-zinc-950 p-5 shadow-2xl overflow-hidden">
-                        <div className="absolute top-2 right-3 text-[9px] font-mono text-zinc-600 uppercase font-black select-none">{activeTab} sandbox</div>
-                        <pre className="font-mono text-[11px] text-zinc-300 overflow-auto max-h-[400px] lg:max-h-[500px] whitespace-pre-wrap select-all leading-relaxed pr-2 text-left">
-                          {activeCodeContent}
-                        </pre>
-                      </div>
+                      <pre
+                        aria-label={`${activeTab.toUpperCase()} output`}
+                        tabIndex={0}
+                        className="max-h-[400px] overflow-auto whitespace-pre-wrap rounded-2xl border bg-muted p-5 text-left font-mono text-xs leading-relaxed text-foreground lg:max-h-[500px]"
+                      >
+                        {activeCodeContent}
+                      </pre>
                     </div>
                   )}
                 </div>
-
               </div>
             </div>
           )}
