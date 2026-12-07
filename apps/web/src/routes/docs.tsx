@@ -1,7 +1,7 @@
 // src/routes/docs.tsx
 import { createFileRoute, redirect } from '@tanstack/react-router'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
+import { Card, CardContent, CardHeader, CardTitle } from '@sheetforge/ui/components/card'
+import { Badge } from '@sheetforge/ui/components/badge'
 import { 
   BookOpen, 
   FileText, 

@@ -4,10 +4,10 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
-} from '@/components/ui/card'
+} from '@sheetforge/ui/components/card'
 
-import { Badge } from '@/components/ui/badge'
-import { Separator } from '@/components/ui/separator'
+import { Badge } from '@sheetforge/ui/components/badge'
+import { Separator } from '@sheetforge/ui/components/separator'
 
 export const Route = createFileRoute('/core/about')({
   head: () => ({

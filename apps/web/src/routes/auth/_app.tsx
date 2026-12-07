@@ -1,7 +1,7 @@
 import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { Sun, Moon, FileSpreadsheet, Zap, ShieldCheck, Wand2 } from 'lucide-react'
-import { useTheme } from '@/components/ui/theme-provider'
+import { useTheme } from '@sheetforge/ui/components/theme-provider'
 import { SignInForm } from '@/components/auth/SignIn'
 import { SignUpForm } from '@/components/auth/SignUp'
 

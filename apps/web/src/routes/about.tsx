@@ -1,24 +1,24 @@
 // src/routes/about.tsx
 import { useEffect, useRef, useState } from 'react'
 import { createFileRoute, redirect } from '@tanstack/react-router'
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { Avatar, AvatarFallback, AvatarImage } from '@sheetforge/ui/components/avatar'
+import { Badge } from '@sheetforge/ui/components/badge'
+import { Button } from '@sheetforge/ui/components/button'
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Progress } from '@/components/ui/progress'
-import { Separator } from '@/components/ui/separator'
-import { Skeleton } from '@/components/ui/skeleton'
+} from '@sheetforge/ui/components/card'
+import { Input } from '@sheetforge/ui/components/input'
+import { Label } from '@sheetforge/ui/components/label'
+import { Progress } from '@sheetforge/ui/components/progress'
+import { Separator } from '@sheetforge/ui/components/separator'
+import { Skeleton } from '@sheetforge/ui/components/skeleton'
 import api from '@/lib/api'
 import { useAuth } from '@/stores/auth'
-import { AlertMatrix, type AlertMessage } from '@/components/ui/AlertMatrix'
+import { AlertMatrix, type AlertMessage } from '@sheetforge/ui/components/AlertMatrix'
 import { FormErrors, ProfileFormValues, UserProfileData } from '@/interfaces'
 import { AlertCircle, Camera, Loader2, LogOut, RotateCw, Trash2 } from 'lucide-react'
 

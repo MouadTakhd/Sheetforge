@@ -1,9 +1,9 @@
 // src/components/auth/SignUpForm.tsx
 import { useState } from 'react'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Button } from '@/components/ui/button'
-import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Input } from '@sheetforge/ui/components/input'
+import { Label } from '@sheetforge/ui/components/label'
+import { Button } from '@sheetforge/ui/components/button'
+import { Alert, AlertDescription } from '@sheetforge/ui/components/alert'
 import { Mail, Lock, Eye, EyeOff, Loader2, AlertCircle, Check, X } from 'lucide-react'
 import axios from 'axios'
 import api from '@/lib/api'

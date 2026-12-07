@@ -1,11 +1,11 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
 
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
-import { Input } from '@/components/ui/input'
-import { Separator } from '@/components/ui/separator'
+import { Button } from '@sheetforge/ui/components/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@sheetforge/ui/components/card'
+import { Badge } from '@sheetforge/ui/components/badge'
+import { Input } from '@sheetforge/ui/components/input'
+import { Separator } from '@sheetforge/ui/components/separator'
 
 export const Route = createFileRoute('/core/ui-playground')({
   component: UIShowcase,

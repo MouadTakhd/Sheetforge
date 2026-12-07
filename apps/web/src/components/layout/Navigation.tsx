@@ -23,9 +23,9 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
-import { Button } from '@/components/ui/button'
-import { useTheme } from '@/components/ui/theme-provider'
+} from '@sheetforge/ui/components/dropdown-menu'
+import { Button } from '@sheetforge/ui/components/button'
+import { useTheme } from '@sheetforge/ui/components/theme-provider'
 import axios from 'axios'
 
 /** Any screen can open the Pro request form: window.dispatchEvent(new CustomEvent(PRO_GATE_EVENT, { detail: 'Documents' })) */

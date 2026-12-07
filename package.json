@@ -1,0 +1,12 @@
+{
+  "name": "sheetforge",
+  "private": true,
+  "packageManager": "pnpm@10.28.0",
+  "scripts": {
+    "dev": "pnpm --filter @sheetforge/web dev",
+    "build": "pnpm --filter @sheetforge/web build",
+    "preview": "pnpm --filter @sheetforge/web preview",
+    "api:up": "docker compose up -d",
+    "api:down": "docker compose down"
+  }
+}

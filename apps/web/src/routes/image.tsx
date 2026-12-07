@@ -16,12 +16,12 @@ import {
   Download,
   ScanEye
 } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
+import { Button } from '@sheetforge/ui/components/button'
+import { Card } from '@sheetforge/ui/components/card'
+import { Badge } from '@sheetforge/ui/components/badge'
 
 // ─── IMPORT YOUR CUSTOM ALERT COMPONENT MATRIX ───
-import { AlertMatrix, AlertMessage } from '@/components/ui/AlertMatrix'
+import { AlertMatrix, AlertMessage } from '@sheetforge/ui/components/AlertMatrix'
 
 export const Route = createFileRoute('/image')({
   beforeLoad: () => {

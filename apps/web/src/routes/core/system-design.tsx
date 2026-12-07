@@ -1,9 +1,9 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
 
-import { Card, CardContent } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
-import { Separator } from '@/components/ui/separator'
+import { Card, CardContent } from '@sheetforge/ui/components/card'
+import { Badge } from '@sheetforge/ui/components/badge'
+import { Separator } from '@sheetforge/ui/components/separator'
 
 export const Route = createFileRoute('/core/system-design')({
   head: () => ({

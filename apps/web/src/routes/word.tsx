@@ -18,9 +18,9 @@ import {
   Cpu,
   Download
 } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
+import { Button } from '@sheetforge/ui/components/button'
+import { Card } from '@sheetforge/ui/components/card'
+import { Badge } from '@sheetforge/ui/components/badge'
 
 export const Route = createFileRoute('/word')({
   beforeLoad: () => {

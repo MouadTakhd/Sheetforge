@@ -2,7 +2,7 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App'
 import './index.css'
-import { ThemeProvider } from './components/ui/theme-provider';
+import { ThemeProvider } from '@sheetforge/ui/components/theme-provider';
 // Only override the static <title> from index.html when an app name is set,
 // otherwise the title would become the literal string "undefined" (bad for SEO).
 if (import.meta.env.VITE_APP_NAME) {

@@ -4,8 +4,8 @@
   "rsc": false,
   "tsx": true,
   "tailwind": {
-    "config": "tailwind.config.ts",
-    "css": "src/index.css",
+    "config": "",
+    "css": "../../packages/ui/src/styles/sheetforge.css",
     "baseColor": "neutral",
     "cssVariables": true,
     "prefix": ""
@@ -14,8 +14,8 @@
   "rtl": false,
   "aliases": {
     "components": "@/components",
-    "utils": "@/lib/utils",
-    "ui": "@/components/ui",
+    "utils": "@sheetforge/ui/lib/utils",
+    "ui": "@sheetforge/ui/components",
     "lib": "@/lib",
     "hooks": "@/hooks"
   },

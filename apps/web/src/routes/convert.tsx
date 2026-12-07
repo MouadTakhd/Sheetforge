@@ -5,11 +5,11 @@ import { generateSql } from '@/utils/sqlGenerator'
 import { exportToCsv, exportToJson, exportToXml } from '@/utils/dataExporter'
 import api from '@/lib/api'
 
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { AlertMatrix, type AlertMessage } from '@/components/ui/AlertMatrix'
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@sheetforge/ui/components/card'
+import { Button } from '@sheetforge/ui/components/button'
+import { Input } from '@sheetforge/ui/components/input'
+import { Label } from '@sheetforge/ui/components/label'
+import { AlertMatrix, type AlertMessage } from '@sheetforge/ui/components/AlertMatrix'
 
 import {
   FileSpreadsheet,

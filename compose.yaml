@@ -1,0 +1,4 @@
+# Run the API stack (Postgres, Symfony API, S3-compatible storage) from the repo root.
+# The frontend runs with `pnpm dev` (Vite), not in Docker.
+include:
+  - apps/api/compose.yaml
