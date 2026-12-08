@@ -90,7 +90,7 @@ class Conversion
     #[Groups(['conversion:read'])]
     private ?\DateTimeImmutable $createdAt = null;
 
-    #[ORM\ManyToOne(inversedBy: 'conversions')]
+    #[ORM\ManyToOne]
     #[ORM\JoinColumn(nullable: false)]
     #[Groups(['conversion:read'])]
     private ?User $user = null;

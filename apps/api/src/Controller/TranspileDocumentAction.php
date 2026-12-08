@@ -3,7 +3,9 @@
 namespace App\Controller;
 
 use App\Entity\ConversionJob;
+use App\Entity\User;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Log\LoggerInterface;
 use Smalot\PdfParser\Parser as PdfParser;
 
 // ─── THE NAMESPACE DECLARATION FIX ───
@@ -14,25 +16,34 @@ use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Annotation\Route;
+use Symfony\Component\Security\Http\Attribute\CurrentUser;
 
 class TranspileDocumentAction extends AbstractController
 {
-    private EntityManagerInterface $entityManager;
+    private const ORIGIN_TYPES = ['pdf', 'docx', 'png', 'jpeg', 'jpg', 'webp'];
+    private const TARGET_FORMATS = ['text', 'markdown', 'html'];
 
-    public function __construct(EntityManagerInterface $entityManager)
-    {
-        $this->entityManager = $entityManager;
-    }
+    public function __construct(
+        private EntityManagerInterface $entityManager,
+        private LoggerInterface $logger,
+    ) {}
 
     #[Route('/api/conversion_jobs/transpile_document', name: 'api_transpile_document', methods: ['POST'])]
-    public function __invoke(Request $request): JsonResponse
+    public function __invoke(Request $request, #[CurrentUser] ?User $user): JsonResponse
     {
+        if (!$user) {
+            return new JsonResponse(['error' => 'Please log in again to continue.'], Response::HTTP_UNAUTHORIZED);
+        }
+
         $uploadedFile = $request->files->get('file');
         $targetFormat = $request->request->get('targetFormat', 'text');
         $originType = $request->request->get('originType', 'docx');
         
         if (!$uploadedFile) {
-            return new JsonResponse(['error' => 'No operational file stream dropped within transmission boundaries.'], Response::HTTP_BAD_REQUEST);
+            return new JsonResponse(['error' => 'Please choose a file to upload.'], Response::HTTP_BAD_REQUEST);
+        }
+        if (!in_array($originType, self::ORIGIN_TYPES, true) || !in_array($targetFormat, self::TARGET_FORMATS, true)) {
+            return new JsonResponse(['error' => 'Unsupported file or output type.'], Response::HTTP_BAD_REQUEST);
         }
 
         $filePath = $uploadedFile->getRealPath();
@@ -78,18 +89,16 @@ class TranspileDocumentAction extends AbstractController
             $job->setTargetFormat($targetFormat);
             // ─────────────────────────────
             
-            $job->setStatus('completed');
+            // This endpoint runs the conversion server-side, so the job is completed here.
+            $job->setStatus(ConversionJob::STATUS_COMPLETED);
+            $job->setProgressPct(100);
+            $job->setStartedAt(new \DateTimeImmutable());
+            $job->setFinishedAt(new \DateTimeImmutable());
             $job->setConversionType($originType . '_to_' . $targetFormat);
             $job->setCreatedAt(new \DateTimeImmutable());
             
-            $userUri = $request->request->get('user');
-            if ($userUri && preg_match('/\/api\/users\/([^\/]+)/', $userUri, $matches)) {
-                $userUuidString = $matches[1];
-                $user = $this->entityManager->getReference('App\Entity\User', $userUuidString);
-                if ($user) {
-                    $job->setUser($user);
-                }
-            }
+            // Always the authenticated user: never trust a user id sent by the client.
+            $job->setUser($user);
 
             $this->entityManager->persist($job);
             $this->entityManager->flush();
@@ -99,19 +108,18 @@ class TranspileDocumentAction extends AbstractController
                 'jobId' => $job->getId()
             ], Response::HTTP_OK);
 
-        } catch (\Exception $e) {
-            $errorMessage = $e->getMessage();
+        } catch (\Throwable $e) {
+            $this->logger->error('Document transpile failed', ['exception' => $e, 'originType' => $originType, 'user' => $user->getId()]);
 
-            // ─── THE OCR EMPTY TEXT INTERCEPTOR ───
-            // If Tesseract throws its raw command line panic, we map it to a friendly message.
-            if (str_contains($errorMessage, 'did not produce any output')) {
-                $errorMessage = 'The format has no text.';
-            }
+            // Tesseract reports an image without any text as an error; tell the user plainly.
+            $detail = str_contains($e->getMessage(), 'did not produce any output')
+                ? 'The file has no readable text.'
+                : 'We could not read this file. Check that it is not corrupted and try again.';
 
             return new JsonResponse([
-                'error' => 'OCR conversion processing engine failed.',
-                'detail' => $errorMessage
-            ], Response::HTTP_INTERNAL_SERVER_ERROR);
+                'error' => 'Conversion failed.',
+                'detail' => $detail,
+            ], Response::HTTP_UNPROCESSABLE_ENTITY);
         }
     }
 }

@@ -13,6 +13,7 @@ use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
 use App\State\ConversionJobPros;
+use App\State\ConversionJobStatusProcessor;
 use Symfony\Component\Serializer\Annotation\Groups;
 use Symfony\Component\Serializer\Annotation\SerializedName;
 use Symfony\Component\Validator\Constraints as Assert;
@@ -31,8 +32,14 @@ use Symfony\Component\Validator\Constraints as Assert;
             normalizationContext: ['groups' => ['job:read']],
             security: "is_granted('ROLE_USER') and object.getUser() == user"
         ),
+        // Owner reports the result of a (browser-side) conversion. Only `status` is writable:
+        // PATCH /api/conversion_jobs/{id}  Content-Type: application/merge-patch+json
+        // {"status": "completed"} or {"status": "failed", "errorMessage": "optional, max 500 chars"}
         new Patch(
             normalizationContext: ['groups' => ['job:read']],
+            denormalizationContext: ['groups' => ['job:status']],
+            validationContext: ['groups' => ['job:status']],
+            processor: ConversionJobStatusProcessor::class,
             security: "is_granted('ROLE_USER') and object.getUser() == user"
         ),
         new Post(
@@ -74,6 +81,15 @@ use Symfony\Component\Validator\Constraints as Assert;
 )]
 class ConversionJob
 {
+    // Lifecycle: pending (created) -> processing (input uploaded) -> completed | failed.
+    // Only the conversion step sets completed/failed: TranspileDocumentAction (server-side) or the
+    // owner's PATCH after a browser-side conversion. Older rows may contain the legacy value "done".
+    public const STATUS_PENDING = 'pending';
+    public const STATUS_PROCESSING = 'processing';
+    public const STATUS_COMPLETED = 'completed';
+    public const STATUS_FAILED = 'failed';
+    public const FINAL_STATUSES = [self::STATUS_COMPLETED, self::STATUS_FAILED];
+
     #[ORM\Id]
     #[ORM\Column(type: 'uuid', unique: true)]
     #[ORM\GeneratedValue(strategy: 'CUSTOM')]
@@ -92,9 +108,10 @@ class ConversionJob
     private ?Template $template = null;
 
     #[ORM\Column(length: 20)]
-    #[Assert\Choice(choices: ['pending', 'processing', 'done', 'failed'], groups: ['job:create', 'job:update'])]
-    #[Groups(['job:read'])]
-    private string $status = 'pending';
+    #[Assert\NotBlank(groups: ['job:status'])]
+    #[Assert\Choice(choices: self::FINAL_STATUSES, message: 'Status must be "completed" or "failed".', groups: ['job:status'])]
+    #[Groups(['job:read', 'job:status'])]
+    private string $status = self::STATUS_PENDING;
 
     #[ORM\Column(name: 'conversion_type', length: 50)]
     #[Assert\NotBlank(groups: ['job:create'])]
@@ -123,7 +140,8 @@ class ConversionJob
     private array $options = [];
 
     #[ORM\Column(name: 'error_message', type: 'text', nullable: true)]
-    #[Groups(['job:read'])]
+    #[Assert\Length(max: 500, groups: ['job:status'])]
+    #[Groups(['job:read', 'job:status'])]
     #[SerializedName('errorMessage')]
     private ?string $errorMessage = null;
 

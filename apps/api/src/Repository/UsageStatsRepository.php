@@ -22,7 +22,7 @@ class UsageStatsRepository extends ServiceEntityRepository
 
         $sql = '
             INSERT INTO usage_stats (id, user_id, period, jobs_total, jobs_ok, jobs_failed, bytes_processed, created_at, updated_at)
-            VALUES (uuid_generate_v4(), :user_id, :period, 1, :ok_val, :failed_val, :bytes, NOW(), NOW())
+            VALUES (gen_random_uuid(), :user_id, :period, 1, :ok_val, :failed_val, :bytes, NOW(), NOW())
             ON CONFLICT (user_id, period) DO UPDATE SET
                 jobs_total = usage_stats.jobs_total + 1,
                 jobs_ok = usage_stats.jobs_ok + :ok_val,

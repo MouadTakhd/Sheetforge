@@ -1,55 +1,39 @@
-# @sheetforge/ui — spreadsheet-native design system
+# @sheetforge/ui
 
-SheetForge turns spreadsheets into data, so its UI speaks the language of a spreadsheet.
-
-## Principles
-
-1. **Paper and ink.** Warm off-white surfaces (`background`), near-black text (`foreground`), white cells (`card`).
-2. **One accent: cobalt.** `primary` means action, focus and selection, like the selected-cell border in a sheet. One filled primary button per view.
-3. **Grid, not boxes.** Group with hairline `border-grid` lines and adjacent cells that share borders, not with floating cards and shadows.
-4. **Cells are square.** Small radii (`rounded-sm`…`rounded-lg`); no pill cards, no `rounded-2xl`.
-5. **Numbers are mono.** Counts, IDs, cell references and code use `font-mono tabular-nums`, right-aligned in tables.
-6. **Status is conditional formatting.** `success` / `warning` / `destructive`, always as a dot **plus a label** (`StatusDot`), never colour alone.
-7. **Plain words.** Copy follows the ux-design-playbook: say what it does, no jargon.
-
-## Tokens (`src/styles/sheetforge.css`)
-
-| Token | Use |
-| --- | --- |
-| `background` / `foreground` | paper / ink |
-| `card` | cells and panels |
-| `primary` | cobalt: the main action, focus ring, selection edge |
-| `selection` | selected / hovered row fill |
-| `grid` | hairline cell lines (`border-grid`) |
-| `header` / `header-foreground` | row-number and column-letter strips, sheet-tab bar |
-| `muted` / `muted-foreground` | secondary fills and text |
-| `success` / `warning` / `destructive` | status |
-| `chart-1…4` | categorical data |
-
-Fonts: **Geist** for UI, **JetBrains Mono** for numbers, IDs and code.
-Utility: `sheet-grid` draws a faint spreadsheet grid (empty states, hero panels).
-Light and dark themes are both defined; components use tokens only.
-
-## Components
-
-| Component | What it is |
-| --- | --- |
-| `FormulaBar` | Page header: `[A1] fx Title` + description + actions. Renders the page's single `h1`. |
-| `GridTable` | Table with lettered columns, numbered rows, grid lines, cobalt row edge on hover/focus. |
-| `CellRef` / `columnLetter()` | Mono cell-reference chip (`A1`, `B12`). |
-| `StatusDot` | Status as coloured dot + text label. |
-| `AlertMatrix` | Inline success / error / pending / info message. |
-| button, card, badge, input, tabs, dialog, dropdown-menu, … | shadcn components on Base UI, themed by the tokens. |
+SheetForge's design system: a calm, light converter app with one brand colour (green) and a full dark mode. It is shadcn components on Base UI, Tailwind CSS v4 and OKLCH tokens.
 
 ## Use it
 
 ```css
-/* app stylesheet */
-@import "@sheetforge/ui/styles.css";
+/* apps/web/src/index.css */
+@import '@sheetforge/ui/styles.css';
 @source "../../../packages/ui/src";
 ```
 
 ```tsx
-import { FormulaBar } from '@sheetforge/ui/components/formula-bar'
 import { Button } from '@sheetforge/ui/components/button'
+import { PageHeader } from '@sheetforge/ui/components/page-header'
 ```
+
+## Rules
+
+- **One green.** `primary` (`oklch(0.52 0.15 150)`, brighter in dark mode) is used for the main action on a screen, focus rings, the active step and selection. Every other surface is neutral.
+- **Status always comes with a label.** Use `StatusDot` with the `success`, `warning`, `destructive` or `neutral` tone, plus text.
+- **Tokens only.** Use `bg-card`, `text-muted-foreground`, `border` and the like. Don't use palette colours or hex values. If a component uses tokens only, dark mode works without extra code.
+- **Shapes.** Cards are `rounded-xl border bg-card` and dialogs are `rounded-2xl`. The main CTA is `size="lg"` with `h-11 rounded-xl`.
+- **Type.** Use Geist for text and Geist Mono for IDs and code. Page titles are `text-3xl font-extrabold tracking-tight`. Numbers get `tabular-nums`.
+- **Texture.** `dot-grid` gives a subtle dot background. Use it for empty states and showcase panels, never behind body text.
+- **Links as buttons.** A `Button` that renders a router `Link` needs `nativeButton={false}`.
+
+## SheetForge components
+
+| Component | Purpose |
+| --- | --- |
+| `Logo` | The green tile mark |
+| `PageHeader` | The single `h1`, a description and actions on the right |
+| `Stepper` | Upload → Choose format → Download progress |
+| `DataTable` | A typed table where the first cell becomes a button when rows are clickable |
+| `StatusDot` | A status dot with a text label |
+| `AlertMatrix` | Token-based alerts with `role="alert"` or `role="status"` |
+
+Everything else is stock shadcn, restyled through tokens only.

@@ -7,6 +7,8 @@ use ApiPlatform\Doctrine\Orm\Extension\QueryItemExtensionInterface;
 use ApiPlatform\Doctrine\Orm\Util\QueryNameGeneratorInterface;
 use ApiPlatform\Metadata\Operation;
 use App\Entity\Conversion;
+use App\Entity\ConversionJob;
+use App\Entity\MediaObject;
 use Doctrine\ORM\QueryBuilder;
 use Symfony\Bundle\SecurityBundle\Security;
 
@@ -31,7 +33,8 @@ final class CurrentUserExtension implements QueryCollectionExtensionInterface, Q
 
     private function addWhere(QueryBuilder $queryBuilder, string $resourceClass): void
     {
-        if (Conversion::class !== $resourceClass || $this->security->isGranted('ROLE_ADMIN')) {
+        // Owner-scoped resources: users only ever list/see their own rows (admins see everything).
+        if (!in_array($resourceClass, [Conversion::class, ConversionJob::class, MediaObject::class], true) || $this->security->isGranted('ROLE_ADMIN')) {
             return;
         }
 

@@ -33,7 +33,7 @@ class UpdateMeController extends AbstractController
 
         // 1. HARDENED MASS-ASSIGNMENT SECURITY GUARD
         if (array_key_exists('role', $data) || array_key_exists('status', $data) || array_key_exists('email', $data)) {
-            return $this->json(['message' => 'Access denied: Cannot mutate administrative or security credentials.'], 403);
+            return $this->json(['message' => 'These fields cannot be changed here.'], 403);
         }
 
         // 2. EXPLICIT PROPERTY INJECTION
@@ -57,8 +57,23 @@ class UpdateMeController extends AbstractController
             }
         }
         
+        // profilePicture is set by uploading an avatar (POST /api/media_objects, role=avatar), which
+        // stores the private object key. Here a client may only remove it (null), or point it at one of
+        // its own avatar uploads by id/IRI. Any other value (e.g. the presigned URL echoed back by the
+        // client) is ignored, so users can never inject an arbitrary URL or someone else's key.
         if (array_key_exists('profilePicture', $data)) {
-            $user->setProfilePicture($data['profilePicture']);
+            $value = $data['profilePicture'];
+            if ($value === null || $value === '') {
+                $user->setProfilePicture(null);
+            } elseif (is_string($value)) {
+                $id = basename(parse_url($value, PHP_URL_PATH) ?: $value);
+                $media = \Symfony\Component\Uid\Uuid::isValid($id)
+                    ? $em->getRepository(\App\Entity\MediaObject::class)->findOneBy(['id' => $id, 'user' => $user, 'role' => 'avatar'])
+                    : null;
+                if ($media) {
+                    $user->setProfilePicture($media->getStorageKey());
+                }
+            }
         }
 
         // 3. PERSIST CHANGES CLEANLY

@@ -1,5 +1,7 @@
 // src/routes/home/__app.tsx — dashboard
-import { createFileRoute, redirect, Link } from '@tanstack/react-router'
+import { createFileRoute, Link } from '@tanstack/react-router'
+import { requireAuth } from '@/lib/auth-guard'
+import { privateHead } from '@/lib/site'
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useAuth } from '@/stores/auth'
@@ -15,19 +17,13 @@ import {
   X,
 } from 'lucide-react'
 import { Button } from '@sheetforge/ui/components/button'
-import { FormulaBar } from '@sheetforge/ui/components/formula-bar'
-import { CellRef } from '@sheetforge/ui/components/cell-ref'
-import { GridTable, type GridColumn } from '@sheetforge/ui/components/grid-table'
+import { PageHeader } from '@sheetforge/ui/components/page-header'
+import { DataTable, type DataColumn } from '@sheetforge/ui/components/data-table'
 import { StatusDot, type StatusTone } from '@sheetforge/ui/components/status-dot'
 
 export const Route = createFileRoute('/home/__app')({
-  beforeLoad: () => {
-    const isStaticMode = import.meta.env.VITE_API_BASE_URL === 'NO'
-    const token = localStorage.getItem('sheetforge_jwt_token')
-    if (!isStaticMode && !token) {
-      throw redirect({ to: '/auth' })
-    }
-  },
+  beforeLoad: requireAuth,
+  head: () => privateHead('Dashboard'),
   component: DashboardWorkspace,
 })
 
@@ -47,43 +43,6 @@ interface ApiResponse {
   member: ConversionJob[]
   totalItems: number
 }
-
-// Demo data for static mode (VITE_API_BASE_URL=NO)
-const MOCK_HISTORICAL_JOBS: ConversionJob[] = [
-  {
-    '@id': '/api/conversion_jobs/1',
-    id: 'sf-job-bf482d91-x01',
-    status: 'completed',
-    conversionType: 'xlsx_to_json',
-    sourceFormat: 'xlsx',
-    targetFormat: 'json',
-    progressPct: 100,
-    createdAt: new Date(Date.now() - 1000 * 60 * 12).toISOString(),
-    options: { sheet_name: 'Q2_Financial_Grid', parsed_rows: 842, encoding: 'UTF-8' },
-  },
-  {
-    '@id': '/api/conversion_jobs/2',
-    id: 'sf-job-ac1190ee-p44',
-    status: 'completed',
-    conversionType: 'csv_to_sql',
-    sourceFormat: 'csv',
-    targetFormat: 'sql',
-    progressPct: 100,
-    createdAt: new Date(Date.now() - 1000 * 60 * 140).toISOString(),
-    options: { table_name: 'analytics_events', dialect: 'PostgreSQL', delimiter: ',' },
-  },
-  {
-    '@id': '/api/conversion_jobs/3',
-    id: 'sf-job-fa33118b-c09',
-    status: 'failed',
-    conversionType: 'ods_to_xml',
-    sourceFormat: 'ods',
-    targetFormat: 'xml',
-    progressPct: 40,
-    createdAt: new Date(Date.now() - 1000 * 60 * 1440).toISOString(),
-    options: { error: 'The file looks damaged and could not be read.' },
-  },
-]
 
 const isDone = (s: string) => s === 'completed' || s === 'done'
 
@@ -109,7 +68,6 @@ function relativeTime(iso: string) {
 
 export function DashboardWorkspace() {
   const user = useAuth((state) => state.user)
-  const isStaticMode = import.meta.env.VITE_API_BASE_URL === 'NO'
 
   const [jobs, setJobs] = useState<ConversionJob[]>([])
   const [totalJobs, setTotalJobs] = useState(0)
@@ -119,14 +77,6 @@ export function DashboardWorkspace() {
 
   const fetchJobHistory = async () => {
     setIsRefreshing(true)
-    if (isStaticMode) {
-      await new Promise((resolve) => setTimeout(resolve, 400))
-      setJobs(MOCK_HISTORICAL_JOBS)
-      setTotalJobs(MOCK_HISTORICAL_JOBS.length)
-      setLoadState('ready')
-      setIsRefreshing(false)
-      return
-    }
     if (!user?.id) return
     try {
       const response = await api.get<ApiResponse>(
@@ -158,12 +108,12 @@ export function DashboardWorkspace() {
   const completed = jobs.filter((j) => isDone(j.status)).length
   const failed = jobs.filter((j) => j.status === 'failed').length
 
-  const columns: GridColumn<ConversionJob>[] = [
+  const columns: DataColumn<ConversionJob>[] = [
     {
       key: 'conversion',
       header: 'Conversion',
       cell: (job) => (
-        <span className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold uppercase">
+        <span className="inline-flex items-center gap-1.5 text-sm font-semibold uppercase">
           {job.sourceFormat}
           <ArrowRight className="size-3 text-muted-foreground" aria-hidden="true" />
           {job.targetFormat}
@@ -187,41 +137,37 @@ export function DashboardWorkspace() {
   ]
 
   const kpis = [
-    { cell: 'A2', label: 'Conversions', value: loadState === 'ready' ? totalJobs : '—', tone: 'text-foreground' },
-    { cell: 'B2', label: 'Done', value: loadState === 'ready' ? completed : '—', tone: 'text-success' },
-    { cell: 'C2', label: 'Failed', value: loadState === 'ready' ? failed : '—', tone: failed > 0 ? 'text-destructive' : 'text-foreground' },
+    { label: 'Conversions', value: loadState === 'ready' ? totalJobs : '—', tone: 'text-foreground' },
+    { label: 'Done', value: loadState === 'ready' ? completed : '—', tone: 'text-success' },
+    { label: 'Failed', value: loadState === 'ready' ? failed : '—', tone: failed > 0 ? 'text-destructive' : 'text-foreground' },
   ]
 
   return (
     <div className="flex flex-col gap-10 text-left">
-      <FormulaBar
-        cell="A1"
+      <PageHeader
         title={user?.firstName ? `Hi ${user.firstName}` : 'Dashboard'}
         description="Turn spreadsheets into JSON, SQL, XML or CSV. Your recent conversions are below."
         actions={
-          <Button nativeButton={false} render={<Link to="/convert" />} size="lg" className="h-10 px-4 font-semibold">
+          <Button nativeButton={false} render={<Link to="/convert" />} size="lg" className="h-11 rounded-xl px-5 font-semibold">
             <FileSpreadsheet aria-hidden="true" />
             Convert a spreadsheet
           </Button>
         }
       />
 
-      {/* KPI cells: adjacent cells sharing borders, like a row in a sheet */}
-      <section aria-label="Totals" className="grid grid-cols-3 overflow-hidden rounded-lg border bg-card">
+      {/* Totals */}
+      <section aria-label="Totals" className="grid grid-cols-3 gap-3 sm:gap-4">
         {kpis.map((k) => (
-          <div key={k.cell} className="flex flex-col gap-2 border-r border-grid p-4 last:border-r-0 sm:p-5">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-medium text-muted-foreground">{k.label}</span>
-              <CellRef className="hidden sm:inline-flex" aria-hidden="true">{k.cell}</CellRef>
-            </div>
-            <span className={`font-mono text-3xl font-semibold tabular-nums ${k.tone}`}>
-              {loadState === 'loading' ? <span className="inline-block h-8 w-12 animate-pulse rounded-sm bg-muted align-middle" /> : k.value}
+          <div key={k.label} className="flex flex-col gap-1 rounded-xl border bg-card p-4 sm:p-5">
+            <span className="text-sm text-muted-foreground">{k.label}</span>
+            <span className={`text-3xl font-extrabold tracking-tight tabular-nums ${k.tone}`}>
+              {loadState === 'loading' ? <span className="inline-block h-8 w-12 animate-pulse rounded-md bg-muted align-middle" /> : k.value}
             </span>
           </div>
         ))}
       </section>
 
-      {/* Recent conversions as a sheet */}
+      {/* Recent conversions */}
       <section aria-labelledby="recent-heading" className="flex flex-col gap-3">
         <div className="flex items-end justify-between gap-4">
           <h2 id="recent-heading" className="text-lg font-bold tracking-tight">
@@ -234,9 +180,9 @@ export function DashboardWorkspace() {
         </div>
 
         {loadState === 'loading' ? (
-          <div aria-busy="true" aria-label="Loading conversions" className="overflow-hidden rounded-lg border bg-card">
+          <div aria-busy="true" aria-label="Loading conversions" className="overflow-hidden rounded-xl border bg-card">
             {Array.from({ length: 4 }).map((_, i) => (
-              <div key={i} className="flex h-11 items-center gap-4 border-b border-grid px-4 last:border-b-0">
+              <div key={i} className="flex h-12 items-center gap-4 border-b border-grid px-4 last:border-b-0">
                 <div className="h-3 w-6 animate-pulse rounded-sm bg-muted" />
                 <div className="h-3 w-28 animate-pulse rounded-sm bg-muted" />
                 <div className="h-3 w-16 animate-pulse rounded-sm bg-muted" />
@@ -244,7 +190,7 @@ export function DashboardWorkspace() {
             ))}
           </div>
         ) : loadState === 'error' ? (
-          <div className="flex flex-col items-center gap-3 rounded-lg border bg-card sheet-grid px-6 py-12 text-center">
+          <div className="flex flex-col items-center gap-3 rounded-xl border bg-card dot-grid px-6 py-12 text-center">
             <AlertCircle className="size-6 text-destructive" aria-hidden="true" />
             <div className="space-y-1">
               <p className="font-semibold">We couldn't load your conversions</p>
@@ -255,10 +201,10 @@ export function DashboardWorkspace() {
             </Button>
           </div>
         ) : jobs.length === 0 ? (
-          <div className="flex flex-col items-center gap-3 rounded-lg border bg-card sheet-grid px-6 py-12 text-center">
-            <CellRef>A1</CellRef>
+          <div className="flex flex-col items-center gap-3 rounded-xl border bg-card dot-grid px-6 py-12 text-center">
+            <FileSpreadsheet className="size-6 text-muted-foreground" aria-hidden="true" />
             <div className="space-y-1">
-              <p className="font-semibold">This sheet is empty</p>
+              <p className="font-semibold">No conversions yet</p>
               <p className="text-sm text-muted-foreground">Your first conversion takes about a minute.</p>
             </div>
             <Link to="/convert" className="text-sm font-semibold text-primary hover:underline">
@@ -266,7 +212,7 @@ export function DashboardWorkspace() {
             </Link>
           </div>
         ) : (
-          <GridTable
+          <DataTable
             caption="Recent conversions"
             columns={columns}
             rows={jobs.slice(0, 8)}
@@ -277,23 +223,22 @@ export function DashboardWorkspace() {
         )}
       </section>
 
-      {/* Tools as adjacent cells */}
+      {/* What you can convert */}
       <section aria-labelledby="tools-heading" className="flex flex-col gap-3">
         <h2 id="tools-heading" className="text-lg font-bold tracking-tight">
           What you can convert
         </h2>
-        <div className="grid overflow-hidden rounded-lg border bg-card md:grid-cols-3">
+        <div className="grid gap-4 md:grid-cols-3">
           <Link
             to="/convert"
-            className="group relative flex flex-col gap-3 border-b border-grid p-5 transition-colors hover:bg-selection md:border-r md:border-b-0"
+            className="group flex flex-col gap-3 rounded-xl border bg-card p-5 transition-colors hover:border-primary/50"
           >
-            <span className="flex items-center justify-between">
-              <FileSpreadsheet className="size-5 text-primary" aria-hidden="true" />
-              <CellRef aria-hidden="true">A4</CellRef>
+            <span className="flex size-10 items-center justify-center rounded-lg bg-accent text-accent-foreground">
+              <FileSpreadsheet className="size-5" aria-hidden="true" />
             </span>
             <span className="space-y-1">
               <span className="block font-semibold">Spreadsheets</span>
-              <span className="block text-sm text-muted-foreground">XLSX, XLS, CSV or ODS to JSON, SQL, XML or CSV.</span>
+              <span className="block text-sm text-muted-foreground">XLSX, XLS or CSV to JSON, SQL, XML or CSV.</span>
             </span>
             <span className="mt-auto inline-flex items-center gap-1 pt-1 text-sm font-semibold text-primary">
               Open converter <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
@@ -301,22 +246,21 @@ export function DashboardWorkspace() {
           </Link>
 
           {[
-            { cell: 'B4', title: 'Documents', feature: 'Document conversion', body: 'Word and PDF files to clean text or Markdown.', icon: BookOpen },
-            { cell: 'C4', title: 'Images', feature: 'Image to text (OCR)', body: 'Pull the text out of scans and photos.', icon: Image },
-          ].map(({ cell, title, feature, body, icon: Icon }) => (
+            { title: 'Documents', feature: 'Document conversion', body: 'Word and PDF files to clean text or Markdown.', icon: BookOpen },
+            { title: 'Images', feature: 'Image to text (OCR)', body: 'Pull the text out of scans and photos.', icon: Image },
+          ].map(({ title, feature, body, icon: Icon }) => (
             <button
               key={title}
               type="button"
               onClick={() => openProGate(feature)}
               aria-haspopup="dialog"
-              className="group flex flex-col gap-3 border-b border-grid p-5 text-left transition-colors last:border-b-0 hover:bg-selection md:border-r md:border-b-0 md:last:border-r-0"
+              className="group flex flex-col gap-3 rounded-xl border bg-card p-5 text-left transition-colors hover:border-primary/50"
             >
-              <span className="flex w-full items-center justify-between">
-                <Icon className="size-5 text-muted-foreground" aria-hidden="true" />
-                <span className="flex items-center gap-1.5">
-                  <span className="rounded-sm border px-1 font-mono text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">Pro</span>
-                  <CellRef aria-hidden="true">{cell}</CellRef>
+              <span className="flex w-full items-start justify-between">
+                <span className="flex size-10 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+                  <Icon className="size-5" aria-hidden="true" />
                 </span>
+                <span className="rounded-md bg-muted px-1.5 py-px text-[11px] font-semibold text-muted-foreground">Pro</span>
               </span>
               <span className="space-y-1">
                 <span className="block font-semibold">{title}</span>
@@ -343,11 +287,11 @@ export function DashboardWorkspace() {
               aria-modal="true"
               aria-labelledby="job-title"
               onClick={(e) => e.stopPropagation()}
-              className="flex max-h-[85vh] w-full max-w-lg flex-col overflow-hidden rounded-lg border bg-card text-left shadow-xl animate-in zoom-in-95 duration-100"
+              className="flex max-h-[85vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border bg-card text-left shadow-xl animate-in zoom-in-95 duration-100"
             >
               <div className="flex items-start justify-between gap-4 border-b border-border p-5">
                 <div className="space-y-1">
-                  <h2 id="job-title" className="flex items-center gap-2 font-mono text-lg font-bold tracking-tight uppercase">
+                  <h2 id="job-title" className="flex items-center gap-2 text-lg font-bold tracking-tight uppercase">
                     {selectedJob.sourceFormat}
                     <ArrowRight className="size-4 text-muted-foreground" aria-hidden="true" />
                     {selectedJob.targetFormat}
@@ -378,10 +322,10 @@ export function DashboardWorkspace() {
                 <div className="space-y-2">
                   <h3 className="text-sm font-bold">Settings used</h3>
                   {selectedJob.options && Object.keys(selectedJob.options).length > 0 ? (
-                    <dl className="divide-y divide-border rounded-md border text-sm">
+                    <dl className="divide-y divide-border rounded-xl border text-sm">
                       {Object.entries(selectedJob.options).map(([key, val]) => (
                         <div key={key} className="flex justify-between gap-4 px-3 py-2">
-                          <dt className="font-mono text-xs text-muted-foreground">{key}</dt>
+                          <dt className="text-muted-foreground">{key.replace(/_/g, ' ')}</dt>
                           <dd className="text-right font-medium break-all">{String(val)}</dd>
                         </div>
                       ))}

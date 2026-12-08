@@ -8,6 +8,12 @@
 # https://symfony.com/doc/current/best_practices.html#use-parameters-for-application-configuration
 parameters:
     env(FRONTEND_URL): 'http://localhost:5173'
+    # Media storage defaults (see .env.example). Path-style is right for MinIO; set false for AWS S3.
+    media_path_style_default: true
+    media_download_ttl_default: 300
+    media_avatar_ttl_default: 3600
+    media_max_upload_bytes_default: 20971520
+    media_max_avatar_bytes_default: 4194304
 
 services:
     # default configuration for services in *this* file
@@ -24,17 +30,6 @@ services:
     # this creates a service per class whose id is the fully-qualified class name
     App\:
         resource: '../src/'
-
-    Aws\S3\S3Client:
-        arguments:
-            -
-                version: 'latest'
-                region: '%env(AWS_S3_REGION)%'
-                endpoint: '%env(AWS_S3_ENDPOINT)%'
-                use_path_style_endpoint: true # Vital for localized container environments
-                credentials:
-                    key: '%env(AWS_S3_KEY)%'
-                    secret: '%env(AWS_S3_SECRET)%'
 
     # add more service definitions when explicit configuration is needed
     # please note that last definitions always *replace* previous ones

@@ -1,14 +1,16 @@
 User-agent: *
 Allow: /$
 Allow: /auth
-# App is authentication-gated; don't waste crawl budget on app routes
-# that redirect to the login wall.
+# Everything else sits behind the login and redirects to /auth.
 Disallow: /home
-Disallow: /app
-Disallow: /jobs
-Disallow: /core
 Disallow: /convert
+Disallow: /features
+Disallow: /about
+Disallow: /docs
 Disallow: /word
 Disallow: /image
+Disallow: /jobs
+Disallow: /app
+Disallow: /core
 
-Sitemap: https://sheetforge.vercel.app/sitemap.xml
+Sitemap: https://sheetforge-kohl.vercel.app/sitemap.xml

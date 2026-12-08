@@ -239,9 +239,10 @@ export function inferSqlTypes(rows: any[], columns: string[], dialect: DbDialect
       }
 
       // Check date
-      const dateNum = Date.parse(strVal);
-      // Ensure it's a reasonably valid date and matches date-like format (e.g. has dash or slash or is ISO)
-      if (!isNaN(dateNum) && (strVal.includes('-') || strVal.includes('/') || strVal.includes(':') || strVal.length > 8)) {
+      // Only real date shapes (2024-03-01, 01/03/2024, optional time). Date.parse alone
+      // is far too lenient in Chrome: it accepts IDs such as "A-1042".
+      const DATE_SHAPE = /^(\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4})([ T]\d{1,2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$/;
+      if (DATE_SHAPE.test(strVal) && !isNaN(Date.parse(strVal.replace(/^(\d{1,2})[./](\d{1,2})[./](\d{4})/, '$3-$2-$1')))) {
         hasDate = true;
         continue;
       }

@@ -8,15 +8,19 @@ use ApiPlatform\Metadata\Post;
 use App\Controller\UploadMediaObjectAction;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Serializer\Annotation\Groups;
-use Symfony\Component\Serializer\Annotation\SerializedName;
 
-#[ORM\Entity]
+/**
+ * A file in the private bucket. Only the object KEY (and bucket) is stored; URLs are presigned on
+ * read (see App\Serializer\MediaUrlNormalizer and GET /api/media_objects/{id}/download).
+ */
+#[ORM\Entity(repositoryClass: \App\Repository\MediaObjectRepository::class)]
 #[ORM\Table(name: 'media_objects')]
+#[ORM\Index(columns: ['expires_at'], name: 'idx_media_objects_expires_at')]
 #[ApiResource(
     operations: [
         new Get(
             normalizationContext: ['groups' => ['media:read']],
-            security: "is_granted('ROLE_USER') and (object.getUser() == user or object.getIsPublic() == true)"
+            security: "is_granted('ROLE_USER') and object.getUser() == user"
         ),
         new Post(
             controller: UploadMediaObjectAction::class,
@@ -46,7 +50,7 @@ class MediaObject
     #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
     private ?User $user = null;
 
-    #[ORM\ManyToOne(targetEntity: ConversionJob::class, inversedBy: 'files')]
+    #[ORM\ManyToOne(targetEntity: ConversionJob::class)]
     #[ORM\JoinColumn(nullable: true, onDelete: 'CASCADE')]
     #[Groups(['media:read'])]
     private ?ConversionJob $job = null;
@@ -59,10 +63,12 @@ class MediaObject
     #[Groups(['media:read', 'user:read', 'job:read'])]
     private ?string $fileName = null;
 
-    #[ORM\Column(name: 'file_path_url', length: 500, unique: true)]
-    #[Groups(['media:read', 'user:read', 'job:read'])]
-    #[SerializedName('contentUrl')]
-    private ?string $filePathUrl = null;
+    #[ORM\Column(length: 63)]
+    private ?string $bucket = null;
+
+    // Object key inside the bucket. Never exposed: clients get a presigned `contentUrl` instead.
+    #[ORM\Column(name: 'storage_key', length: 500, unique: true)]
+    private ?string $storageKey = null;
 
     #[ORM\Column(name: 'mime_type', length: 100)]
     #[Groups(['media:read', 'job:read'])]
@@ -76,6 +82,7 @@ class MediaObject
     private ?string $checksum = null;
 
     #[ORM\Column(name: 'expires_at', type: 'datetimetz_immutable', nullable: true)]
+    #[Groups(['media:read'])]
     private ?\DateTimeImmutable $expiresAt = null;
 
     #[ORM\Column(name: 'created_at', type: 'datetimetz_immutable')]
@@ -96,8 +103,10 @@ class MediaObject
     public function setRole(string $role): static { $this->role = $role; return $this; }
     public function getFileName(): ?string { return $this->fileName; }
     public function setFileName(string $fileName): static { $this->fileName = $fileName; return $this; }
-    public function getFilePathUrl(): ?string { return $this->filePathUrl; }
-    public function setFilePathUrl(string $filePathUrl): static { $this->filePathUrl = $filePathUrl; return $this; }
+    public function getBucket(): ?string { return $this->bucket; }
+    public function setBucket(string $bucket): static { $this->bucket = $bucket; return $this; }
+    public function getStorageKey(): ?string { return $this->storageKey; }
+    public function setStorageKey(string $storageKey): static { $this->storageKey = $storageKey; return $this; }
     public function getMimeType(): ?string { return $this->mimeType; }
     public function setMimeType(string $mimeType): static { $this->mimeType = $mimeType; return $this; }
     public function getSizeBytes(): ?string { return $this->sizeBytes; }
@@ -107,5 +116,4 @@ class MediaObject
     public function getExpiresAt(): ?\DateTimeImmutable { return $this->expiresAt; }
     public function setExpiresAt(?\DateTimeImmutable $expiresAt): static { $this->expiresAt = $expiresAt; return $this; }
     public function getCreatedAt(): ?\DateTimeImmutable { return $this->createdAt; }
-    public function getIsPublic(): bool { return $this->role === 'avatar'; }
 }

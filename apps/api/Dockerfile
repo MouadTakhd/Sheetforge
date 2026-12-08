@@ -1,4 +1,4 @@
-FROM php:8.2-apache
+FROM php:8.2-apache AS app_php
 WORKDIR /srv/app
 
 # 1. Install system dependencies (includes tesseract for OCR features)

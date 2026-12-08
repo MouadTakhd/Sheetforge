@@ -1,6 +1,6 @@
 // src/components/auth/SignInForm.tsx
 import { useState } from 'react'
-import { useNavigate } from '@tanstack/react-router'
+import { useNavigate, useRouter } from '@tanstack/react-router'
 import { useAuth } from '@/stores/auth'
 import { Input } from '@sheetforge/ui/components/input'
 import { Label } from '@sheetforge/ui/components/label'
@@ -12,6 +12,7 @@ import api from '@/lib/api'
 
 export function SignInForm() {
   const navigate = useNavigate()
+  const router = useRouter()
   const login = useAuth((state) => state.login)
   const [showPassword, setShowPassword] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
@@ -37,7 +38,10 @@ export function SignInForm() {
         password: form.password,
       })
       login(response.data.token)
-      navigate({ to: '/' })
+      // Back to the page that sent them here (only same-site paths), else the dashboard.
+      const back = new URLSearchParams(window.location.search).get('redirect')
+      if (back && back.startsWith('/') && !back.startsWith('//')) router.history.push(back)
+      else void navigate({ to: '/home' })
     } catch (err: unknown) {
       if (axios.isAxiosError(err) && err.response) {
         setError(err.response.data.message || 'Invalid email or password.')

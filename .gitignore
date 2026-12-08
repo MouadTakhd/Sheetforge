@@ -7,3 +7,6 @@ dist/
 .env.*.local
 .vercel
 .vite/
+
+# Local-only compose overrides (ports, secrets)
+/compose.override.yaml

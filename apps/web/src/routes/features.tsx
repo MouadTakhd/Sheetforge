@@ -1,7 +1,9 @@
 // src/routes/features.tsx
-import { createFileRoute, redirect } from '@tanstack/react-router'
-import { FormulaBar } from '@sheetforge/ui/components/formula-bar'
-import { CellRef, columnLetter } from '@sheetforge/ui/components/cell-ref'
+import { createFileRoute } from '@tanstack/react-router'
+import { requireAuth } from '@/lib/auth-guard'
+import { privateHead } from '@/lib/site'
+import { PageHeader } from '@sheetforge/ui/components/page-header'
+import { Badge } from '@sheetforge/ui/components/badge'
 import {
   Eye,
   Database,
@@ -15,15 +17,8 @@ import {
 } from 'lucide-react'
 
 export const Route = createFileRoute('/features')({
-  beforeLoad: () => {
-    // 🛡️ Safe quote-stripping sanitization to prevent infinite auth redirects
-    const isStaticMode = import.meta.env.VITE_API_BASE_URL?.replace(/['"]/g, '') === 'NO'
-    const token = localStorage.getItem('sheetforge_jwt_token')
-
-    if (!isStaticMode && !token) {
-      throw redirect({ to: '/auth' })
-    }
-  },
+  beforeLoad: requireAuth,
+  head: () => privateHead('Integrations'),
   component: FeaturesPage,
 })
 
@@ -40,7 +35,7 @@ const FRONTEND_FEATURES = [
     icon: RefreshCw,
     title: 'Fix column types',
     description:
-      'Change a detected type, mark a primary key or exclude a column before you export, right in the table.',
+      'Change a detected type, mark a primary key or exclude a column before you export.',
     badge: 'Editable',
   },
   {
@@ -86,37 +81,33 @@ type Feature = {
 
 function FeatureSection({
   id,
-  row,
   icon: Icon,
   title,
   description,
   features,
 }: {
   id: string
-  /** Sheet row number used for the cell references (A1, B1, C1…). */
-  row: number
   icon: LucideIcon
   title: string
   description: string
   features: ReadonlyArray<Feature>
 }) {
   return (
-    <section aria-labelledby={id} className="flex flex-col gap-3">
+    <section aria-labelledby={id} className="flex flex-col gap-4">
       <div className="flex items-start gap-3">
-        <Icon className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
-        <div className="space-y-0.5">
-          <h2 id={id} className="text-lg font-bold tracking-tight">
+        <Icon className="mt-1 size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+        <div className="space-y-1">
+          <h2 id={id} className="text-xl font-bold tracking-tight">
             {title}
           </h2>
-          <p className="text-sm text-muted-foreground">{description}</p>
+          <p className="text-base text-muted-foreground">{description}</p>
         </div>
       </div>
 
-      {/* Joined cells: the list draws the top/left lines, each cell its right/bottom. */}
-      <ul className="grid grid-cols-1 overflow-hidden rounded-md border-t border-l border-grid bg-card sm:grid-cols-3">
-        {features.map((feature, index) => (
-          <li key={feature.title} className="border-r border-b border-grid">
-            <FeatureCell feature={feature} cell={`${columnLetter(index)}${row}`} />
+      <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {features.map((feature) => (
+          <li key={feature.title}>
+            <FeatureCard feature={feature} />
           </li>
         ))}
       </ul>
@@ -124,41 +115,35 @@ function FeatureSection({
   )
 }
 
-function FeatureCell({ feature, cell }: { feature: Feature; cell: string }) {
+function FeatureCard({ feature }: { feature: Feature }) {
   const Icon = feature.icon
   return (
-    <article className="flex h-full flex-col gap-3 p-5">
-      <div className="flex items-start justify-between gap-3">
-        <Icon className="h-5 w-5 text-primary" aria-hidden />
-        <CellRef aria-hidden="true">{cell}</CellRef>
+    <article className="flex h-full flex-col gap-4 rounded-xl border bg-card p-6">
+      <div className="flex size-10 items-center justify-center rounded-lg bg-accent text-accent-foreground">
+        <Icon className="size-5" aria-hidden="true" />
       </div>
       <div className="space-y-1.5">
-        <h3 className="text-base font-bold tracking-tight">{feature.title}</h3>
+        <h3 className="text-base font-semibold">{feature.title}</h3>
         <p className="text-sm leading-relaxed text-muted-foreground">{feature.description}</p>
       </div>
-      <p className="mt-auto font-mono text-[11px] font-medium tracking-wide text-header-foreground uppercase">
+      <Badge variant="outline" className="mt-auto">
         {feature.badge}
-      </p>
+      </Badge>
     </article>
   )
 }
 
 function FeaturesPage() {
-  if (typeof document !== 'undefined') {
-    document.title = 'Integrations | SheetForge'
-  }
 
   return (
-    <div className="flex flex-col gap-8">
-      <FormulaBar
-        cell="D1"
+    <div className="flex flex-col gap-10">
+      <PageHeader
         title="Integrations"
         description="What SheetForge does with your files, and where it happens."
       />
 
       <FeatureSection
         id="in-browser"
-        row={1}
         icon={Monitor}
         title="In your browser"
         description="Works instantly, without uploading anything."
@@ -167,7 +152,6 @@ function FeaturesPage() {
 
       <FeatureSection
         id="on-server"
-        row={2}
         icon={Server}
         title="On our server"
         description="For heavier work: reading scans, storing files and generating SQL."

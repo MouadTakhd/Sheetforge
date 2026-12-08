@@ -28,14 +28,15 @@ pnpm api:up           # Postgres + API + MinIO via Docker (see apps/api/.env.exa
 pnpm dev              # frontend on http://localhost:5173, /api proxied to the backend
 ```
 
-Frontend only, no backend: `VITE_API_BASE_URL=NO pnpm dev` runs a demo mode with sample data.
+The app needs the API: there is no demo mode. Sign up on http://localhost:5173/auth to create your account.
 
 ## Environment
 
 | Where | Variable | Notes |
 | --- | --- | --- |
-| apps/web | `VITE_API_BASE_URL` | Full API URL **including `/api`** in production, `/api` locally (proxied), `NO` for demo mode. Build-time. |
+| apps/web | `VITE_API_BASE_URL` | Full API URL **including `/api`** in production, `/api` locally (proxied). Build-time. |
 | apps/web | `VITE_API_PROXY_TARGET` | Dev proxy target (defaults to the Render API). |
+| apps/web | `VITE_SITE_URL` | Public origin for canonical and Open Graph URLs (defaults to `https://sheetforge-kohl.vercel.app`). Also update `public/robots.txt`, `public/sitemap.xml` and `index.html` if the domain changes. |
 | apps/web | `VITE_WEB3FORMS_ACCESS_KEY` | Pro access request form. |
 | apps/api | see `apps/api/.env.example` | Database, JWT keys, S3, CORS. |
 
