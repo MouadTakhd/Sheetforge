@@ -1,0 +1,16 @@
+User-agent: *
+Allow: /$
+Allow: /auth
+# Everything else sits behind the login and redirects to /auth.
+Disallow: /home
+Disallow: /convert
+Disallow: /features
+Disallow: /about
+Disallow: /docs
+Disallow: /word
+Disallow: /image
+Disallow: /jobs
+Disallow: /app
+Disallow: /core
+
+Sitemap: https://sheetforge-kohl.vercel.app/sitemap.xml

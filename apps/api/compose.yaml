@@ -1,0 +1,103 @@
+
+# Local development stack: Postgres, the Symfony API (http://localhost:8000), MinIO (S3 API :9000,
+# console :9001) and a one-shot job that creates the private bucket.
+#
+# Every value below is a LOCAL default. Override any of them (ports, passwords, JWT passphrase)
+# in a gitignored `.env` or `compose.override.yaml` at the repo root. Never commit real credentials.
+services:
+  ###> doctrine/doctrine-bundle ###
+  database:
+    image: postgres:${POSTGRES_VERSION:-16}-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-!ChangeMe!}
+      POSTGRES_USER: ${POSTGRES_USER:-app}
+    healthcheck:
+      test: ["CMD", "pg_isready", "-d", "${POSTGRES_DB:-app}", "-U", "${POSTGRES_USER:-app}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    volumes:
+      - database_data:/var/lib/postgresql/data:rw
+  ###< doctrine/doctrine-bundle ###
+
+  backend:
+    build:
+      context: .
+      target: app_php
+    # Dev entrypoint: composer install, JWT keypair, migrations, then Apache.
+    # (The production image keeps the Dockerfile CMD.)
+    command: ["sh", "/srv/app/docker/dev-entrypoint.sh"]
+    environment:
+      APP_ENV: ${APP_ENV:-dev}
+      APP_SECRET: ${APP_SECRET:-local_dev_secret_change_me}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-app}:${POSTGRES_PASSWORD:-!ChangeMe!}@database:5432/${POSTGRES_DB:-app}?serverVersion=${POSTGRES_VERSION:-16}&charset=utf8
+      DEFAULT_URI: ${DEFAULT_URI:-http://localhost:${API_PORT:-8000}}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
+      # Allows the Vite dev server (:5173) and the preview server (:5199) on localhost/127.0.0.1.
+      CORS_ALLOW_ORIGIN: ${CORS_ALLOW_ORIGIN:-^https?://(localhost|127\.0\.0\.1)(:(5173|5199))?$$}
+      JWT_PASSPHRASE: ${JWT_PASSPHRASE:-local_dev_jwt_passphrase}
+
+      # S3-compatible storage. The API talks to MinIO on the Docker network (AWS_S3_ENDPOINT);
+      # presigned links handed to browsers are signed for AWS_S3_PUBLIC_ENDPOINT.
+      AWS_S3_KEY: ${AWS_S3_KEY:-local_s3_user}
+      AWS_S3_SECRET: ${AWS_S3_SECRET:-local_s3_password}
+      AWS_S3_REGION: ${AWS_S3_REGION:-us-east-1}
+      AWS_S3_BUCKET: ${AWS_S3_BUCKET:-conversion-bucket}
+      AWS_S3_ENDPOINT: ${AWS_S3_ENDPOINT:-http://s3:9000}
+      AWS_S3_PUBLIC_ENDPOINT: ${AWS_S3_PUBLIC_ENDPOINT:-http://localhost:${S3_PORT:-9000}}
+      AWS_S3_USE_PATH_STYLE_ENDPOINT: ${AWS_S3_USE_PATH_STYLE_ENDPOINT:-true}
+    volumes:
+      - .:/srv/app:rw
+    ports:
+      - "${API_PORT:-8000}:80"
+    depends_on:
+      database:
+        condition: service_healthy
+      storage_init:
+        condition: service_completed_successfully
+
+  # Local S3-compatible object storage.
+  s3:
+    image: minio/minio:latest
+    ports:
+      - "${S3_PORT:-9000}:9000"          # S3 API
+      - "${S3_CONSOLE_PORT:-9001}:9001"  # Web console
+    environment:
+      MINIO_ROOT_USER: ${AWS_S3_KEY:-local_s3_user}
+      MINIO_ROOT_PASSWORD: ${AWS_S3_SECRET:-local_s3_password}
+    volumes:
+      - s3_data:/data
+    command: server /data --console-address ":9001"
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # One-shot infra job: creates the bucket and keeps it PRIVATE. The API never creates buckets or
+  # changes policies; on AWS S3 / Cloudflare R2 do this once with your IaC or the provider console.
+  storage_init:
+    image: minio/mc:latest
+    depends_on:
+      s3:
+        condition: service_healthy
+    environment:
+      S3_KEY: ${AWS_S3_KEY:-local_s3_user}
+      S3_SECRET: ${AWS_S3_SECRET:-local_s3_password}
+      S3_BUCKET: ${AWS_S3_BUCKET:-conversion-bucket}
+    entrypoint: >
+      /bin/sh -c "
+      set -e;
+      until mc alias set local http://s3:9000 \"$$S3_KEY\" \"$$S3_SECRET\" >/dev/null; do
+        echo 'MinIO not ready, retrying in 2s...'; sleep 2;
+      done;
+      mc mb --ignore-existing \"local/$$S3_BUCKET\";
+      mc anonymous set none \"local/$$S3_BUCKET\";
+      echo \"Bucket $$S3_BUCKET ready (private).\";
+      "
+
+volumes:
+  database_data:
+  s3_data:

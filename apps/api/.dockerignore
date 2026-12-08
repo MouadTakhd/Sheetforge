@@ -1,0 +1,10 @@
+# Keep local-only material out of the image build context.
+.env
+.env.local
+.env.*.local
+.env.dev
+compose.override.yaml
+config/jwt/*.pem
+vendor/
+var/
+.idea/
